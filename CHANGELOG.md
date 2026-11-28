@@ -1,3 +1,8 @@
+## [1.6.0] - 2026-11-28 (unpublished candidate)
+
+- Add isolated stage-owned document namespace and delegated authorization; disabled by default. Legacy access remediation pending.
+- QA, tag verification, staging and scope acceptance pending; production not authorized.
+
 ## [1.5.0] - 2026-11-14 (API Manager discovery)
 
 - MINOR: rutas HTTP de Storage disponibles al catálogo administrativo de APIs con autenticación; no altera el acceso a archivos.
