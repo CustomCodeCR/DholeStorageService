@@ -52,6 +52,8 @@ builder.Services.AddApplication();
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<StorageFileApplicationService>();
+builder.Services.AddHttpClient("operations-document-authorization", client => client.Timeout = TimeSpan.FromSeconds(8))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<MarketingStorageApplicationService>();
 builder.Services.AddScoped<StorageProviderApplicationService>();
 
@@ -80,6 +82,7 @@ app.MapGet(
 ).AllowAnonymous();
 
 app.MapStorageEndpoints();
+app.MapOperationsDocumentStorageEndpoints();
 app.MapMarketingStorageEndpoints();
 app.MapStorageEnvironmentEndpoints();
 
