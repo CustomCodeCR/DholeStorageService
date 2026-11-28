@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dhole.Storage.Api.Authorization;
 using Dhole.Storage.Application.Abstractions.Auditing;
 using Dhole.Storage.Application.Abstractions.Services;
 using Dhole.Storage.Application.Abstractions.Storage;
@@ -35,9 +36,14 @@ public sealed class StorageFileApplicationService(
         Guid? providerId,
         string? metadataJson,
         Guid? actorUserId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        bool authorizedOperationsDocument = false
     )
     {
+        if (OperationsDocumentStoragePolicy.IsReserved(entityType) &&
+            (!authorizedOperationsDocument || sourceService != OperationsDocumentStoragePolicy.Source ||
+             entityType != OperationsDocumentStoragePolicy.EntityType))
+            throw new InvalidOperationException("Use the authorized Operations document upload.");
         ValidateReference(sourceService, entityType, entityId);
         ValidateFile(formFile);
         ValidateMetadata(metadataJson);
@@ -325,7 +331,7 @@ public sealed class StorageFileApplicationService(
     {
         var page = Math.Max(1, pageNumber);
         var size = Math.Clamp(pageSize, 1, 100);
-        var query = dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted);
+        var query = OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -418,7 +424,7 @@ public sealed class StorageFileApplicationService(
 
     public async Task<StorageSummaryDto> GetSummaryAsync(CancellationToken cancellationToken)
     {
-        var files = dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted);
+        var files = OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted));
         var totalFiles = await files.CountAsync(cancellationToken);
         var totalSize = await files.Select(x => (long?)x.SizeInBytes).SumAsync(cancellationToken) ?? 0L;
         var imageFiles = await files.CountAsync(
@@ -447,8 +453,7 @@ public sealed class StorageFileApplicationService(
 
     public async Task<FileDto?> GetAsync(Guid fileId, CancellationToken cancellationToken)
     {
-        var file = await dbContext
-            .Files.AsNoTracking()
+        var file = await OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking())
             .Include(x => x.References)
             .Include(x => x.Versions)
             .FirstOrDefaultAsync(x => x.Id == fileId && !x.IsDeleted, cancellationToken);
@@ -466,8 +471,7 @@ public sealed class StorageFileApplicationService(
         var source = sourceService.Trim();
         var type = entityType.Trim();
 
-        var files = await dbContext
-            .Files.AsNoTracking()
+        var files = await OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking())
             .Include(x => x.References)
             .Include(x => x.Versions)
             .Where(x =>
@@ -484,10 +488,11 @@ public sealed class StorageFileApplicationService(
 
     public async Task<DownloadFileDto> DownloadAsync(
         Guid fileId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? authorizedStageId = null
     )
     {
-        var file = await GetFileWithDetailsAsync(fileId, cancellationToken);
+        var file = await GetFileWithDetailsAsync(fileId, cancellationToken, authorizedStageId);
         var provider = await dbContext.Providers.AsNoTracking().FirstOrDefaultAsync(
             x => x.Id == file.ProviderId && !x.IsDeleted,
             cancellationToken
@@ -632,16 +637,29 @@ public sealed class StorageFileApplicationService(
         return provider;
     }
 
+    public sealed record OperationsDocumentMetadata(Guid Id, string FileName, string MimeType, string? Sha256, long SizeInBytes);
+
+    public async Task<OperationsDocumentMetadata> GetOperationsDocumentMetadataAsync(Guid fileId, Guid stageId, CancellationToken ct)
+    {
+        var file = await GetFileWithDetailsAsync(fileId, ct, stageId);
+        return new(file.Id, file.OriginalFileName, file.ContentType, file.Checksum, file.SizeInBytes);
+    }
+
     private async Task<StorageFile> GetFileWithDetailsAsync(
         Guid fileId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? authorizedStageId = null
     )
     {
-        return await dbContext
-            .Files.Include(x => x.References)
-            .Include(x => x.Versions)
+        var query = authorizedStageId.HasValue
+            ? dbContext.Files.AsQueryable()
+            : OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files);
+        var file = await query.Include(x => x.References).Include(x => x.Versions)
             .FirstOrDefaultAsync(x => x.Id == fileId && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("El archivo no existe.");
+        if (authorizedStageId.HasValue && !OperationsDocumentStoragePolicy.MatchesStage(file, authorizedStageId.Value))
+            throw new KeyNotFoundException("El archivo no existe.");
+        return file;
     }
 
     private async Task<byte[]> ReadFormFileAsync(
