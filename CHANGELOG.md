@@ -1,3 +1,7 @@
+## [1.6.1] - 2026-12-01
+
+- Despliegue de Storage staging: consume infraestructura develop y habilita el acceso a documentos de Operations únicamente en el entorno aislado mediante override de staging; producción sin cambios.
+
 ## [1.6.0] - 2026-11-28 (unpublished candidate)
 
 - Add isolated stage-owned document namespace and delegated authorization; disabled by default. Legacy access remediation pending.
