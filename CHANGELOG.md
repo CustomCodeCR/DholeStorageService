@@ -1,3 +1,7 @@
+## [1.7.1] - 2026-12-01
+
+- Use persistent local base-image and BuildKit cache on automatic staging deployments; refresh upstream base images on manual runs. Bound infrastructure clone and pre-deployment image builds, preserve existing health and migration checks, and record end-to-end 300-second SLO including runner queue when available.
+
 ## [1.7.0] - 2026-12-01
 
 - Admite PDF, PNG, JPEG, GIF y WebP en el registro protegido de Operations, validando extensión, MIME y firma; mantiene autorización por expediente y descarga segura. SVG y formatos activos excluidos.
