@@ -2,7 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeStorageService",
-  "version": "1.2.3",
-  "ecosystemVersion": "1.87.5",
-  "releaseId": "DH-20261118-SRM-ATTACHMENT-METADATA-240"
+  "version": "1.7.4",
+  "ecosystemVersion": "1.162.5",
+  "releaseId": "DH-20261201-DEPLOY-OPTIMIZATION-MASTER",
+  "businessReleaseId": "DH-20261201-DEPLOY-OPTIMIZATION-MASTER",
+  "releaseStatus": "master-candidate-ci-staging-pending"
 }
