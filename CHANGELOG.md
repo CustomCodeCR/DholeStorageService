@@ -1,3 +1,7 @@
+## [1.7.3] - 2026-12-01
+
+- Offload staging image builds to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.
+
 ## [1.7.2] - 2026-12-01
 
 - Route deployment jobs to the dedicated staging/production runner pools; hold a shared host deployment lease and preserve Docker build cache by removing per-deploy image pruning. Existing runtime, migrations, health and realtime contracts remain unchanged.
