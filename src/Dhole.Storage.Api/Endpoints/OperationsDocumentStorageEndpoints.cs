@@ -19,16 +19,14 @@ public static class OperationsDocumentStorageEndpoints
             if (!http.Request.HasFormContentType) return Results.BadRequest();
             var form = await http.Request.ReadFormAsync(ct);
             var file = form.Files.GetFile("file");
-            if (file is null || file.Length < 5 || !string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(Path.GetExtension(file.FileName), ".pdf", StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_PDF_REQUIRED" });
-            // Initial conservative format: PDF signature, existing Storage size validation.
-            // This is not malware scanning or full PDF parsing.
+            if (file is null || file.Length < 5)
+                return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
             await using (var stream = file.OpenReadStream())
             {
-                var header = new byte[5];
+                var header = new byte[(int)Math.Min(12, file.Length)];
                 await stream.ReadExactlyAsync(header, ct);
-                if (!header.AsSpan().SequenceEqual("%PDF-"u8)) return Results.BadRequest();
+                if (!OperationsDocumentStoragePolicy.IsSupportedFile(file.FileName, file.ContentType, header))
+                    return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
             }
             try
             {

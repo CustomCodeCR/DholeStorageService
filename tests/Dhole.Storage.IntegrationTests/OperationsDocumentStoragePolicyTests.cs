@@ -11,6 +11,17 @@ public sealed class OperationsDocumentStoragePolicyTests
             "application/pdf", ".pdf", 100, "test/stored.pdf", new string('a', 64), null, Guid.NewGuid());
 
     [TestMethod]
+    public void PreviewableFormatsRequireMatchingMimeExtensionAndSignature()
+    {
+        Assert.IsTrue(OperationsDocumentStoragePolicy.IsSupportedFile("x.pdf", "application/pdf", "%PDF-1.7"u8));
+        Assert.IsTrue(OperationsDocumentStoragePolicy.IsSupportedFile("x.png", "image/png", new byte[] { 137,80,78,71,13,10,26,10 }));
+        Assert.IsTrue(OperationsDocumentStoragePolicy.IsSupportedFile("x.jpg", "image/jpeg", new byte[] { 255,216,255,0,0 }));
+        Assert.IsTrue(OperationsDocumentStoragePolicy.IsSupportedFile("x.webp", "image/webp", "RIFF0000WEBP"u8));
+        Assert.IsFalse(OperationsDocumentStoragePolicy.IsSupportedFile("x.png", "image/png", "%PDF-1.7"u8));
+        Assert.IsFalse(OperationsDocumentStoragePolicy.IsSupportedFile("x.svg", "image/svg+xml", "<svg>"u8));
+    }
+
+    [TestMethod]
     public void ProtectedNamespaceIsReservedRegardlessOfCaseOrWhitespace()
     {
         Assert.IsTrue(OperationsDocumentStoragePolicy.IsReserved(" operationscasestagedocument "));

@@ -1,3 +1,7 @@
+## [1.7.0] - 2026-12-01
+
+- Admite PDF, PNG, JPEG, GIF y WebP en el registro protegido de Operations, validando extensión, MIME y firma; mantiene autorización por expediente y descarga segura. SVG y formatos activos excluidos.
+
 ## [1.6.1] - 2026-12-01
 
 - Despliegue de Storage staging: consume infraestructura develop y habilita el acceso a documentos de Operations únicamente en el entorno aislado mediante override de staging; producción sin cambios.

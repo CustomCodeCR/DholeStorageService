@@ -10,6 +10,20 @@ public static class OperationsDocumentStoragePolicy
     public const string EntityType = "OperationsCaseStageDocument";
     public const string NormalizedEntityType = "operationscasestagedocument";
 
+    public static bool IsSupportedFile(string fileName, string mime, ReadOnlySpan<byte> header)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return (mime.ToLowerInvariant(), ext) switch
+        {
+            ("application/pdf", ".pdf") => header.StartsWith("%PDF-"u8),
+            ("image/png", ".png") => header.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            ("image/jpeg", ".jpg" or ".jpeg") => header.StartsWith(new byte[] { 255, 216, 255 }),
+            ("image/gif", ".gif") => header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8),
+            ("image/webp", ".webp") => header.Length >= 12 && header.StartsWith("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8),
+            _ => false
+        };
+    }
+
     public static bool IsReserved(string? entityType) =>
         string.Equals(entityType?.Trim(), EntityType, StringComparison.OrdinalIgnoreCase);
 
