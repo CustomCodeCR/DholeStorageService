@@ -1,3 +1,7 @@
+## [1.7.2] - 2026-12-01
+
+- Route deployment jobs to the dedicated staging/production runner pools; hold a shared host deployment lease and preserve Docker build cache by removing per-deploy image pruning. Existing runtime, migrations, health and realtime contracts remain unchanged.
+
 ## [1.7.1] - 2026-12-01
 
 - Use persistent local base-image and BuildKit cache on automatic staging deployments; refresh upstream base images on manual runs. Bound infrastructure clone and pre-deployment image builds, preserve existing health and migration checks, and record end-to-end 300-second SLO including runner queue when available.
