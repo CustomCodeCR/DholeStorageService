@@ -4,6 +4,7 @@ using CustomCodeFramework.Messaging.Outbox.Processing;
 using CustomCodeFramework.Redis.Streams.Abstractions;
 using CustomCodeFramework.Redis.Streams.Messages;
 using Dhole.Storage.Persistence.DbContexts;
+using Dhole.Storage.Persistence.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dhole.Storage.Worker.Outbox;
@@ -92,6 +93,8 @@ internal sealed class OutboxProcessor(
 
     private string ResolveStreamName(string eventName)
     {
+        if (eventName == AnalyticsChange.EventName)
+            return AnalyticsChange.ResolveStream(configuration);
         if (eventName == "storage.file.changed.v1")
             return "dhole.storage.realtime.v1";
         return configuration[$"Redis:Streams:Destinations:{eventName}"]
