@@ -1,3 +1,7 @@
+## [1.8.0] - 2026-12-02
+
+- Add opt-in metadata-only Analytics file change capture, including file-version/reference invalidation. No file content, paths or provider credentials. Owner authorization, reconciliation and CI/staging pending.
+
 ## [1.7.3] - 2026-12-01
 
 - Offload staging image builds to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

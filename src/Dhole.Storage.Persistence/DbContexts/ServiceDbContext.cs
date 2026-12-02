@@ -31,6 +31,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         AppendStorageFileInvalidations();
+        AppendAnalyticsChanges();
         AddDomainEventsToOutbox();
         return base.SaveChangesAsync(cancellationToken);
     }
@@ -38,6 +39,7 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
     public override int SaveChanges()
     {
         AppendStorageFileInvalidations();
+        AppendAnalyticsChanges();
         AddDomainEventsToOutbox();
         return base.SaveChanges();
     }
@@ -52,6 +54,33 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options,
 
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
+    }
+
+    private void AppendAnalyticsChanges()
+    {
+        if (!AnalyticsChange.IsEnabled(realtimeConfiguration)) return;
+        ChangeTracker.DetectChanges();
+        var changes = new Dictionary<Guid,string>();
+        foreach (var entry in ChangeTracker.Entries()
+            .Where(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray())
+        {
+            if (entry.Entity is Dhole.Storage.Domain.Files.Entities.File file && file.Id != Guid.Empty)
+                changes[file.Id] = entry.State == EntityState.Deleted ? "deleted" :
+                    entry.State == EntityState.Added ? "created" : "updated";
+        }
+        foreach (var entry in ChangeTracker.Entries()
+            .Where(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray())
+        {
+            var id = entry.Entity switch
+            {
+                FileVersion item => item.FileId,
+                FileReference item => item.FileId,
+                _ => Guid.Empty
+            };
+            if (id != Guid.Empty) changes.TryAdd(id,"updated");
+        }
+        foreach (var (id,action) in changes)
+            OutboxMessages.Add(AnalyticsChange.Create("file", id, action, DateTimeOffset.UtcNow));
     }
 
     private void AppendStorageFileInvalidations()
