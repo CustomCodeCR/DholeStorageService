@@ -1,3 +1,7 @@
+## [1.8.0] - 2026-12-03 · DH-20261203-OPERATIONS-SAFE-OFFICE-DOCUMENTS
+
+- MINOR: carga protegida de Word DOCX y Excel XLSX sin macros, con validación de MIME, firma ZIP, estructura Open XML y rechazo de objetos incrustados, código y archivos ejecutables. Permisos sin cambios; CI pendiente.
+
 ## [1.7.3] - 2026-12-01
 
 - Offload staging image builds to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

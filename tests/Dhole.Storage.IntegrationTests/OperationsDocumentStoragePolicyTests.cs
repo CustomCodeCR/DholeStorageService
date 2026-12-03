@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Dhole.Storage.Api.Authorization;
 using StorageFile = Dhole.Storage.Domain.Files.Entities.File;
 
@@ -19,6 +20,52 @@ public sealed class OperationsDocumentStoragePolicyTests
         Assert.IsTrue(OperationsDocumentStoragePolicy.IsSupportedFile("x.webp", "image/webp", "RIFF0000WEBP"u8));
         Assert.IsFalse(OperationsDocumentStoragePolicy.IsSupportedFile("x.png", "image/png", "%PDF-1.7"u8));
         Assert.IsFalse(OperationsDocumentStoragePolicy.IsSupportedFile("x.svg", "image/svg+xml", "<svg>"u8));
+    }
+
+    private static MemoryStream OfficePackage(bool word, string? extra = null, bool macros = false)
+    {
+        var stream = new MemoryStream();
+        var main = word ? "word/document.xml" : "xl/workbook.xml";
+        var type = word ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Add(string name, string text)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(text);
+            }
+            Add("[Content_Types].xml", $"<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Override PartName='/{main}' ContentType='{type}'/>" +
+                (macros ? "<Override PartName='/word/other.xml' ContentType='application/vnd.ms-word.document.macroEnabled.main+xml'/>" : "") + "</Types>");
+            Add(main, "<root/>"); Add("_rels/.rels", "<Relationships/>");
+            if (extra is not null) Add(extra, "payload");
+        }
+        stream.Position = 0;
+        return stream;
+    }
+
+    [TestMethod]
+    public void OfficeRequiresCorrectPackageAndRejectsMacrosAndEmbeddedCode()
+    {
+        static bool Check(MemoryStream stream, string name, string mime)
+        {
+            using (stream)
+            {
+                var header = new byte[12];
+                stream.ReadExactly(header);
+                return OperationsDocumentStoragePolicy.IsSupportedContent(name, mime, stream, header);
+            }
+        }
+        Assert.IsTrue(Check(OfficePackage(true), "invoice.docx", OperationsDocumentStoragePolicy.WordMime));
+        Assert.IsTrue(Check(OfficePackage(false), "invoice.xlsx", OperationsDocumentStoragePolicy.ExcelMime));
+        Assert.IsFalse(Check(OfficePackage(true), "invoice.xlsx", OperationsDocumentStoragePolicy.ExcelMime));
+        Assert.IsFalse(Check(OfficePackage(true, "word/vbaProject.bin"), "invoice.docx", OperationsDocumentStoragePolicy.WordMime));
+        Assert.IsFalse(Check(OfficePackage(false, "xl/embeddings/object.xml"), "invoice.xlsx", OperationsDocumentStoragePolicy.ExcelMime));
+        Assert.IsFalse(Check(OfficePackage(true, "word/script.js"), "invoice.docx", OperationsDocumentStoragePolicy.WordMime));
+        Assert.IsFalse(Check(OfficePackage(true, macros: true), "invoice.docx", OperationsDocumentStoragePolicy.WordMime));
+        Assert.IsFalse(Check(OfficePackage(true), "invoice.docm", OperationsDocumentStoragePolicy.WordMime));
+        Assert.IsFalse(Check(OfficePackage(false), "invoice.exe", OperationsDocumentStoragePolicy.ExcelMime));
+        Assert.IsFalse(Check(OfficePackage(true), "invoice.docx", "application/zip"));
     }
 
     [TestMethod]
