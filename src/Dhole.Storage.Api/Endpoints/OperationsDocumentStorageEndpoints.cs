@@ -25,7 +25,7 @@ public static class OperationsDocumentStorageEndpoints
             {
                 var header = new byte[(int)Math.Min(12, file.Length)];
                 await stream.ReadExactlyAsync(header, ct);
-                if (!OperationsDocumentStoragePolicy.IsSupportedFile(file.FileName, file.ContentType, header))
+                if (!OperationsDocumentStoragePolicy.IsSupportedContent(file.FileName, file.ContentType, stream, header))
                     return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
             }
             try
