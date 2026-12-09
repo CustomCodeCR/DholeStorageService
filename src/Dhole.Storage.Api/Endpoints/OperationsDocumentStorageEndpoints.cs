@@ -18,6 +18,13 @@ public static class OperationsDocumentStorageEndpoints
             if (!await Allowed(http, factory, config, stageId, null, ct)) return Results.StatusCode(403);
             if (!http.Request.HasFormContentType) return Results.BadRequest();
             var form = await http.Request.ReadFormAsync(ct);
+            Guid? uploadId = null;
+            if (form.TryGetValue("uploadId", out var rawUploadId))
+            {
+                if (rawUploadId.Count != 1 || !Guid.TryParse(rawUploadId[0], out var parsedUploadId) || parsedUploadId == Guid.Empty)
+                    return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_UPLOAD_ID_INVALID" });
+                uploadId = parsedUploadId;
+            }
             var file = form.Files.GetFile("file");
             if (file is null || file.Length < 5)
                 return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
@@ -34,7 +41,7 @@ public static class OperationsDocumentStorageEndpoints
                 if (!Guid.TryParse(actor, out var actorId) || actorId == Guid.Empty) return Results.StatusCode(403);
                 var result = await service.UploadAsync(file, OperationsDocumentStoragePolicy.Source,
                     OperationsDocumentStoragePolicy.EntityType, stageId, null, null, actorId, ct,
-                    authorizedOperationsDocument: true);
+                    authorizedOperationsDocument: true, operationsUploadId: uploadId);
                 return Results.Ok(await service.GetOperationsDocumentMetadataAsync(result.Id, stageId, ct));
             }
             catch (InvalidOperationException) { return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_UPLOAD_INVALID" }); }
