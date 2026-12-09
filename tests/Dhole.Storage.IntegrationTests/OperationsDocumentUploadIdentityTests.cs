@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dhole.Storage.Api.Authorization;
 using Dhole.Storage.Api.Services;
 using Dhole.Storage.Application.Services;
+using Dhole.Storage.Application.Paths;
 using Dhole.Storage.Domain.Providers.Entities;
 using Dhole.Storage.Domain.Providers.Enums;
 using Dhole.Storage.Infrastructure.Storage;
