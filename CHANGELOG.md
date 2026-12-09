@@ -1,3 +1,7 @@
+## [1.7.4] - 2026-12-09
+
+- PATCH: las cargas documentales protegidas de Operaciones usan una identidad independiente por solicitud, etapa y usuario, incluso con nombre y SHA-256 iguales. Reintentos con el mismo ID son idempotentes; preserva originales, ACL, referencias, Outbox y deduplicación de otros servicios. Regresión PostgreSQL de cargas simultáneas y descarga; CI/staging pendientes.
+
 ## [1.7.3] - 2026-12-01
 
 - Offload staging image builds to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

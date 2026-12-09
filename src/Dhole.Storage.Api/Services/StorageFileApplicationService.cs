@@ -37,7 +37,8 @@ public sealed class StorageFileApplicationService(
         string? metadataJson,
         Guid? actorUserId,
         CancellationToken cancellationToken,
-        bool authorizedOperationsDocument = false
+        bool authorizedOperationsDocument = false,
+        Guid? operationsUploadId = null
     )
     {
         if (OperationsDocumentStoragePolicy.IsReserved(entityType) &&
@@ -53,21 +54,35 @@ public sealed class StorageFileApplicationService(
         await using var contentStream = new MemoryStream(bytes, writable: false);
         var checksum = await checksumService.CalculateAsync(contentStream, cancellationToken);
 
-        var existing = await dbContext
-            .Files.AsNoTracking()
-            .Include(x => x.References)
-            .FirstOrDefaultAsync(
-                x =>
-                    !x.IsDeleted
-                    && x.Status == FileStatus.Uploaded
-                    && x.Checksum == checksum
-                    && x.References.Any(r =>
-                        r.SourceService == sourceService
-                        && r.EntityType == entityType
-                        && r.EntityId == entityId
-                    ),
-                cancellationToken
-            );
+        // Protected document registration owns a distinct immutable Storage ID.
+        // Content hashes verify integrity, not the identity of an intentional upload.
+        // Serialize only retries of the same actor/stage/request across replicas.
+        await using var uploadTransaction = authorizedOperationsDocument
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (authorizedOperationsDocument)
+        {
+            if (actorUserId is not Guid actor || actor == Guid.Empty || operationsUploadId == Guid.Empty)
+                throw new InvalidOperationException("Invalid protected upload identity.");
+            var requestId = operationsUploadId ?? Guid.NewGuid();
+            metadataJson = JsonSerializer.Serialize(new { operationsUploadId = requestId, actorUserId = actor });
+            var lockKey = $"storage:operations-upload:{entityId:N}:{actor:N}:{requestId:N}";
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));", cancellationToken);
+        }
+
+        var candidates = dbContext.Files.AsNoTracking().Include(x => x.References)
+            .Where(x => !x.IsDeleted && x.Status == FileStatus.Uploaded &&
+                x.References.Any(r => r.SourceService == sourceService &&
+                    r.EntityType == entityType && r.EntityId == entityId));
+        var existing = authorizedOperationsDocument
+            ? await candidates.SingleOrDefaultAsync(x =>
+                EF.Functions.JsonContains(x.MetadataJson!, metadataJson!), cancellationToken)
+            : await candidates.FirstOrDefaultAsync(x => x.Checksum == checksum, cancellationToken);
+        if (authorizedOperationsDocument && existing is not null &&
+            (existing.Checksum != checksum || existing.OriginalFileName != Path.GetFileName(formFile.FileName) ||
+             existing.ContentType != formFile.ContentType.Trim()))
+            throw new InvalidOperationException("Protected upload identity already used for different content or file name.");
 
         if (existing is not null)
         {
@@ -115,6 +130,7 @@ public sealed class StorageFileApplicationService(
                 );
             }
 
+            if (uploadTransaction is not null) await uploadTransaction.CommitAsync(cancellationToken);
             return ToStoredResponse(existing, existingProvider);
         }
 
@@ -150,6 +166,7 @@ public sealed class StorageFileApplicationService(
             cancellationToken
         );
 
+        StoredFileResponse stored;
         try
         {
             var file = StorageFile.Upload(
@@ -195,7 +212,7 @@ public sealed class StorageFileApplicationService(
             );
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            return ToStoredResponse(file, provider);
+            stored = ToStoredResponse(file, provider);
         }
         catch
         {
@@ -207,6 +224,10 @@ public sealed class StorageFileApplicationService(
             );
             throw;
         }
+        // A commit response can be ambiguous; do not delete a potentially committed object.
+        // The same request identity can safely reconcile it on retry.
+        if (uploadTransaction is not null) await uploadTransaction.CommitAsync(cancellationToken);
+        return stored;
     }
 
     public async Task<StoredFileResponse> UploadVersionAsync(
