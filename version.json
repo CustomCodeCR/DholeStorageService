@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeStorageService",
-  "version": "1.7.4",
-  "ecosystemVersion": "3.29.2",
-  "releaseId": "DH-20261209-DOCUMENT-UPLOAD-IDENTITY-3292",
+  "version": "1.7.5",
+  "ecosystemVersion": "3.29.6",
+  "releaseId": "DH-20261209-LTL-DIMENSIONS-DOCUMENT-UPLOAD-3296",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261209-DOCUMENT-UPLOAD-IDENTITY-3292"
+  "businessReleaseId": "DH-20261209-LTL-DIMENSIONS-DOCUMENT-UPLOAD-3296"
 }
