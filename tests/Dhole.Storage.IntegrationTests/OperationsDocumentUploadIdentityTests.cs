@@ -25,7 +25,7 @@ public sealed class OperationsDocumentUploadIdentityTests
         var connection = Environment.GetEnvironmentVariable("DHOLE_STORAGE_UPLOAD_TEST_POSTGRES");
         if (string.IsNullOrWhiteSpace(connection))
             Assert.Inconclusive("Dedicated PostgreSQL required for upload identity integration.");
-        var options = new DbContextOptionsBuilder<ServiceDbContext>().UseNpgsql(connection!).Options;
+        var options = new DbContextOptionsBuilder<ServiceDbContext>().UseNpgsql(connection!, options => options.EnableRetryOnFailure()).Options;
         var root = Path.Combine(Path.GetTempPath(), "dhole-upload-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var configuration = new ConfigurationBuilder().Build();

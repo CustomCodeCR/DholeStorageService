@@ -41,6 +41,29 @@ public sealed class StorageFileApplicationService(
         Guid? operationsUploadId = null
     )
     {
+        if (!authorizedOperationsDocument)
+            return await UploadCoreAsync(formFile, sourceService, entityType, entityId, providerId,
+                metadataJson, actorUserId, cancellationToken, false, operationsUploadId);
+
+        // Npgsql retry-on-failure requires the user transaction to run inside
+        // the execution strategy. Keep the identity stable across attempts.
+        var requestId = operationsUploadId ?? Guid.NewGuid();
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        var attempted = false;
+        return await strategy.ExecuteAsync(async () =>
+        {
+            if (attempted) dbContext.ChangeTracker.Clear();
+            attempted = true;
+            return await UploadCoreAsync(formFile, sourceService, entityType, entityId, providerId,
+                metadataJson, actorUserId, cancellationToken, true, requestId);
+        });
+    }
+
+    private async Task<StoredFileResponse> UploadCoreAsync(
+        IFormFile formFile, string sourceService, string entityType, Guid entityId,
+        Guid? providerId, string? metadataJson, Guid? actorUserId, CancellationToken cancellationToken,
+        bool authorizedOperationsDocument, Guid? operationsUploadId)
+    {
         if (OperationsDocumentStoragePolicy.IsReserved(entityType) &&
             (!authorizedOperationsDocument || sourceService != OperationsDocumentStoragePolicy.Source ||
              entityType != OperationsDocumentStoragePolicy.EntityType))

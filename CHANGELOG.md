@@ -1,3 +1,7 @@
+## [1.7.5] - 2026-12-09
+
+- PATCH: Carga protegida bajo estrategia de reintentos Npgsql; conserva identidad en reintentos. CI y staging pendientes.
+
 ## [1.7.4] - 2026-12-09
 
 - PATCH: las cargas documentales protegidas de Operaciones usan una identidad independiente por solicitud, etapa y usuario, incluso con nombre y SHA-256 iguales. Reintentos con el mismo ID son idempotentes; preserva originales, ACL, referencias, Outbox y deduplicación de otros servicios. Regresión PostgreSQL de cargas simultáneas y descarga; CI/staging pendientes.
