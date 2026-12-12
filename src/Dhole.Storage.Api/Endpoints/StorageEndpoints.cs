@@ -154,7 +154,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).DisableAntiforgery().RequireScope(StorageConstants.Scopes.FilesVersion);
+        ).DisableAntiforgery().RequireScope(GranularStorageScopeNames.VersionsCreate);
 
         group.MapGet(
             "/files",
@@ -180,7 +180,7 @@ public static class StorageEndpoints
                     cancellationToken
                 )
             )
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesView);
 
         group.MapGet(
             "/files/summary",
@@ -188,7 +188,7 @@ public static class StorageEndpoints
                 StorageFileApplicationService service,
                 CancellationToken cancellationToken
             ) => Results.Ok(await service.GetSummaryAsync(cancellationToken))
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesViewSummary);
 
         group.MapGet(
             "/files/{fileId:guid}",
@@ -209,7 +209,7 @@ public static class StorageEndpoints
                     )
                     : Results.Ok(result);
             }
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesViewDetail);
 
         group.MapGet(
             "/files/{fileId:guid}/content",
@@ -266,7 +266,7 @@ public static class StorageEndpoints
                     cancellationToken
                 )
             )
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesViewByEntity);
 
         group.MapPut(
             "/files/{fileId:guid}/current-version/{versionNumber:int}",
@@ -293,7 +293,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.FilesVersion);
+        ).RequireScope(GranularStorageScopeNames.VersionsSetCurrent);
 
         group.MapDelete(
             "/files/{fileId:guid}",
@@ -318,7 +318,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.FilesDelete);
+        ).RequireScope(GranularStorageScopeNames.FilesDelete);
 
         var providers = group.MapGroup("/providers").WithTags("Storage Providers");
 
@@ -328,7 +328,7 @@ public static class StorageEndpoints
                 StorageProviderApplicationService service,
                 CancellationToken cancellationToken
             ) => Results.Ok(await service.GetAllAsync(cancellationToken))
-        ).RequireScope(StorageConstants.Scopes.ProvidersView);
+        ).RequireScope(GranularStorageScopeNames.ProvidersView);
 
         providers.MapGet(
             "/{id:guid}",
@@ -349,7 +349,7 @@ public static class StorageEndpoints
                     )
                     : Results.Ok(result);
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersView);
+        ).RequireScope(GranularStorageScopeNames.ProvidersViewDetail);
 
         providers.MapPost(
             "",
@@ -374,7 +374,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersCreate);
+        ).RequireScope(GranularStorageScopeNames.ProvidersCreate);
 
         providers.MapPut(
             "/{id:guid}",
@@ -402,7 +402,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersUpdate);
+        ).RequireScope(GranularStorageScopeNames.ProvidersEdit);
 
         providers.MapPut(
             "/{id:guid}/active/{isActive:bool}",
@@ -430,7 +430,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersSetActive);
+        ).RequireScope(GranularStorageScopeNames.ProvidersSetActive);
 
         return app;
     }

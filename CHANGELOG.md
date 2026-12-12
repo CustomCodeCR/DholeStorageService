@@ -1,3 +1,7 @@
+## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Separate 12 previously scope-protected Storage REST endpoints, including independent list, summary, detail, entity lookup, version upload/activation and provider operations. Preserve existing routes, protected Operations document ACL, and event contracts. Anonymous-capable upload/download, marketing and internal reseed require coordinated service-identity review before integration. Auth grant migration and Web checks required.
+
 ## [1.7.5] - 2026-12-09
 
 - PATCH: Carga protegida bajo estrategia de reintentos Npgsql; conserva identidad en reintentos. CI y staging pendientes.
