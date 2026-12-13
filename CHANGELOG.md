@@ -1,3 +1,7 @@
+## [3.0.2] - 2026-12-13
+
+- Align HTTP/1 and HTTP/2 request header limits with the bounded 128 KiB granular JWT budget used by Gateway and Auth. Retain all existing authorization, realtime and request body limits. CI/staging pending.
+
 ## [3.0.1] - 2026-12-13 (reconciliation candidate)
 
 - Preserve master-only exact image deployment, checksum verification, host lease, branch protection and deployment SLO; retain candidate compose preflight lease check, historical metadataJson alias and legacy JSON compatibility. Granular permissions unchanged; CI and staging pending.

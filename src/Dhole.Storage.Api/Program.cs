@@ -11,6 +11,12 @@ using Dhole.Storage.Persistence.Initialization;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 var builder = WebApplication.CreateBuilder(args);
+// Match the finite ecosystem header budget for granular JWT claims.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestHeadersTotalSize = 128 * 1024;
+    options.Limits.Http2.MaxRequestHeaderFieldSize = 128 * 1024;
+});
 
 const string CorsPolicyName = "storage-cors";
 var httpPort = ReadPositiveInt(builder.Configuration["Http:Port"], 5207);
