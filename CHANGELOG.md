@@ -1,3 +1,7 @@
+## [2.2.0] - 2026-12-13 (candidate batch 67)
+
+- Require three independent endpoint scopes for protected Operations document upload, registration metadata and download. Retain delegated stage, note, inventory and receipt ACLs, upload idempotency, content validation and no-store headers. Coordinated Auth/Operations/Web validation required before staging.
+
 ## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Batch 39: add a dedicated Storage route inventory machine capability to the existing unreleased breaking 2.x candidate. Reject legacy, wildcard-only, conflicting subject, session and impersonation credentials. Require endpoint authentication explicitly. Coordinate Gateway rollout; preserve protected document ACLs, file and provider scopes, service contracts and realtime.

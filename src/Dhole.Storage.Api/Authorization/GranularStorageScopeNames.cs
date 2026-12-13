@@ -2,6 +2,9 @@ namespace Dhole.Storage.Api.Authorization;
 
 internal static class GranularStorageScopeNames
 {
+    public const string OperationsDocumentsCreate = "dhole.storage.operations-documents.create";
+    public const string OperationsDocumentsViewRegistration = "dhole.storage.operations-documents.view-registration";
+    public const string OperationsDocumentsDownload = "dhole.storage.operations-documents.download";
     public const string VersionsCreate = "dhole.storage.versions.create";
     public const string FilesView = "dhole.storage.files.view";
     public const string FilesViewSummary = "dhole.storage.files.view-summary";
