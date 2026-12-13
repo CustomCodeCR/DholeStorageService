@@ -12,8 +12,8 @@ public sealed class GranularStorageScopeTests
         var type = typeof(StorageEndpoints).Assembly.GetType("Dhole.Storage.Api.Authorization.GranularStorageScopeNames")!;
         var scopes = type.GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(field => (string)field.GetRawConstantValue()!).ToArray();
-        Assert.HasCount(15, scopes);
-        Assert.HasCount(15, scopes.Distinct(StringComparer.Ordinal).ToArray());
+        Assert.HasCount(18, scopes);
+        Assert.HasCount(18, scopes.Distinct(StringComparer.Ordinal).ToArray());
         Assert.IsTrue(scopes.All(scope => scope.StartsWith("dhole.storage.", StringComparison.Ordinal)));
     }
 }

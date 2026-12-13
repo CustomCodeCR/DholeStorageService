@@ -5,6 +5,9 @@ internal static class GranularStorageScopeNames
     public const string OperationsDocumentsCreate = "dhole.storage.operations-documents.create";
     public const string OperationsDocumentsViewRegistration = "dhole.storage.operations-documents.view-registration";
     public const string OperationsDocumentsDownload = "dhole.storage.operations-documents.download";
+    public const string FilesCreate = "dhole.storage.files.create";
+    public const string FilesDownload = "dhole.storage.files.download";
+    public const string MarketingFilesCreate = "dhole.storage.marketing-files.create";
     public const string VersionsCreate = "dhole.storage.versions.create";
     public const string FilesView = "dhole.storage.files.view";
     public const string FilesViewSummary = "dhole.storage.files.view-summary";

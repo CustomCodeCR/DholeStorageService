@@ -1,3 +1,7 @@
+## [2.3.0] - 2026-12-13 (candidate batch 70)
+
+- Require individual upload, download and marketing upload permissions. General upload/download also support dedicated, separately configured DataExtraction service credentials, restricted to its three known reference types. Reject missing, mixed or invalid credentials. Protected Operations documents remain excluded. Coordinate caller deployment and provision separate secrets before staging; other consumers and internal reseed require review.
+
 ## [2.2.0] - 2026-12-13 (candidate batch 67)
 
 - Require three independent endpoint scopes for protected Operations document upload, registration metadata and download. Retain delegated stage, note, inventory and receipt ACLs, upload idempotency, content validation and no-store headers. Coordinated Auth/Operations/Web validation required before staging.
