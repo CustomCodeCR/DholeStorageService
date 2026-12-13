@@ -1,3 +1,7 @@
+## [3.0.0] - 2026-12-13 (breaking candidate batch 74)
+
+- Require an independent machine-only credential for environment reseed, reject shared legacy keys and mixed human credentials, use fixed-time digest comparison. Preserve initialization and response contracts. Coordinated Auth secret provisioning and staging required; no production deployment.
+
 ## [2.3.0] - 2026-12-13 (candidate batch 70)
 
 - Require individual upload, download and marketing upload permissions. General upload/download also support dedicated, separately configured DataExtraction service credentials, restricted to its three known reference types. Reject missing, mixed or invalid credentials. Protected Operations documents remain excluded. Coordinate caller deployment and provision separate secrets before staging; other consumers and internal reseed require review.
