@@ -1,3 +1,7 @@
+## [3.0.1] - 2026-12-13 (reconciliation candidate)
+
+- Preserve master-only exact image deployment, checksum verification, host lease, branch protection and deployment SLO; retain candidate compose preflight lease check, historical metadataJson alias and legacy JSON compatibility. Granular permissions unchanged; CI and staging pending.
+
 ## [3.0.0] - 2026-12-13 (breaking candidate batch 74)
 
 - Require an independent machine-only credential for environment reseed, reject shared legacy keys and mixed human credentials, use fixed-time digest comparison. Preserve initialization and response contracts. Coordinated Auth secret provisioning and staging required; no production deployment.
@@ -25,6 +29,10 @@
 ## [1.7.4] - 2026-12-09
 
 - PATCH: las cargas documentales protegidas de Operaciones usan una identidad independiente por solicitud, etapa y usuario, incluso con nombre y SHA-256 iguales. Reintentos con el mismo ID son idempotentes; preserva originales, ACL, referencias, Outbox y deduplicación de otros servicios. Regresión PostgreSQL de cargas simultáneas y descarga; CI/staging pendientes.
+
+### Historical master 1.7.4 — 2026-12-01 (separate published production history)
+
+- Selectively backport hosted exact-image builds, verified artifact download with retry, host lease, dedicated runner and SLO telemetry. Preserve master business baseline and runtime gates.
 
 ## [1.7.3] - 2026-12-01
 
@@ -107,6 +115,11 @@
 - El worker publica en `dhole.storage.realtime.v1` independientemente de eventos comerciales; REST autorizado sigue siendo la fuente de los datos.
 - Flags OFF por defecto, pruebas de contrato y versionado candidato del componente 1.2.2 → 1.3.0, global 1.13.0. Sin merges a targets ni deploy.
 
+
+## [1.2.3] - 2026-11-18
+
+- PATCH DH-20261118-SRM-ATTACHMENT-METADATA-240: `FileDto` expone `metadataJson` para visualizar la descripción y vigencia de adjuntos SRM sin perder la propiedad histórica `metadatJson`.
+- Almacenamiento de archivos y metadatos sin migración, compatible con adjuntos previos; acompañamiento de DholeWeb 1.83.2, ecosistema objetivo 1.87.5.
 
 ## [1.2.2] - 2026-11-05
 
