@@ -533,10 +533,14 @@ public sealed class StorageFileApplicationService(
     public async Task<DownloadFileDto> DownloadAsync(
         Guid fileId,
         CancellationToken cancellationToken,
-        Guid? authorizedStageId = null
+        Guid? authorizedStageId = null,
+        bool dataExtractionOnly = false
     )
     {
         var file = await GetFileWithDetailsAsync(fileId, cancellationToken, authorizedStageId);
+        if (dataExtractionOnly && (file.References.Count == 0 || file.References.Any(r =>
+            !GeneralStorageAuthorization.IsExtractionReference(r.SourceService, r.EntityType))))
+            throw new KeyNotFoundException("El archivo no existe.");
         var provider = await dbContext.Providers.AsNoTracking().FirstOrDefaultAsync(
             x => x.Id == file.ProviderId && !x.IsDeleted,
             cancellationToken

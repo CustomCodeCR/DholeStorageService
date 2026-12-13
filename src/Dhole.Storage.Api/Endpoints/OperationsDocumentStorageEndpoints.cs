@@ -45,7 +45,7 @@ public static class OperationsDocumentStorageEndpoints
                 return Results.Ok(await service.GetOperationsDocumentMetadataAsync(result.Id, stageId, ct));
             }
             catch (InvalidOperationException) { return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_UPLOAD_INVALID" }); }
-        }).DisableAntiforgery();
+        }).DisableAntiforgery().RequireScope(GranularStorageScopeNames.OperationsDocumentsCreate);
 
         group.MapGet("/files/{fileId:guid}/registration", async (Guid stageId, Guid fileId, HttpContext http,
             StorageFileApplicationService service, IHttpClientFactory factory, IConfiguration config, CancellationToken ct) =>
@@ -53,7 +53,7 @@ public static class OperationsDocumentStorageEndpoints
             if (!await Allowed(http, factory, config, stageId, null, ct)) return Results.StatusCode(403);
             try { return Results.Ok(await service.GetOperationsDocumentMetadataAsync(fileId, stageId, ct)); }
             catch (KeyNotFoundException) { return Results.NotFound(); }
-        });
+        }).RequireScope(GranularStorageScopeNames.OperationsDocumentsViewRegistration);
 
         group.MapGet("/files/{fileId:guid}/content", async (Guid stageId, Guid fileId, HttpContext http,
             StorageFileApplicationService service, IHttpClientFactory factory, IConfiguration config, CancellationToken ct) =>
@@ -67,7 +67,7 @@ public static class OperationsDocumentStorageEndpoints
                 return Results.File(result.Content, "application/octet-stream", result.FileName, enableRangeProcessing: false);
             }
             catch (KeyNotFoundException) { return Results.NotFound(); }
-        });
+        }).RequireScope(GranularStorageScopeNames.OperationsDocumentsDownload);
         return app;
     }
 
