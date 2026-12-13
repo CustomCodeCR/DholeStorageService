@@ -1,3 +1,7 @@
+## [2.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Batch 39: add a dedicated Storage route inventory machine capability to the existing unreleased breaking 2.x candidate. Reject legacy, wildcard-only, conflicting subject, session and impersonation credentials. Require endpoint authentication explicitly. Coordinate Gateway rollout; preserve protected document ACLs, file and provider scopes, service contracts and realtime.
+
 ## [2.0.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Separate 12 previously scope-protected Storage REST endpoints, including independent list, summary, detail, entity lookup, version upload/activation and provider operations. Preserve existing routes, protected Operations document ACL, and event contracts. Anonymous-capable upload/download, marketing and internal reseed require coordinated service-identity review before integration. Auth grant migration and Web checks required.
