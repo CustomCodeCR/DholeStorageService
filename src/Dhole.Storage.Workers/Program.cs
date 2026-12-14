@@ -32,6 +32,8 @@ builder.Services.AddScoped<ICurrentUser, WorkerCurrentUser>();
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddStorageWorkers(builder.Configuration);
 
+Dhole.WorkerHealth.WorkerReadiness.Install(builder.Services, "storage-workers");
+Dhole.WorkerHealth.OutboxReadiness.Install(builder.Services, builder.Configuration);
 var host = builder.Build();
 
 using (var scope = host.Services.CreateScope())
