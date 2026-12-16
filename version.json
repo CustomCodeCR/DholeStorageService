@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeStorageService",
-  "version": "3.0.4",
-  "ecosystemVersion": "7.9.5",
-  "releaseId": "DH-20261215-PRODUCTION-RECOVERY-795",
+  "version": "3.0.5",
+  "ecosystemVersion": "7.9.11",
+  "releaseId": "DH-20261216-TRANSVERSAL-DOCUMENT-ACCESS-7911",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261215-PRODUCTION-RECOVERY-795"
+  "businessReleaseId": "DH-20261216-TRANSVERSAL-DOCUMENT-ACCESS-7911"
 }

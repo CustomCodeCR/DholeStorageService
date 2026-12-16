@@ -1,3 +1,7 @@
+## [3.0.5] - 2026-12-16
+
+- Candidate: transversal document access, production registry configuration and/or authorized PDF/image preview. Manual linked-document classification persistence and authenticated staging acceptance remain pending. Do not promote this incomplete candidate.
+
 ## [3.0.4] - 2026-12-15
 
 - Align component and native build metadata with coordinated Dhole 7.9.5 recovery; preserve existing application behavior and require CI/staging before production promotion.
