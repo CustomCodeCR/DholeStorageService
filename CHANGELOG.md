@@ -1,3 +1,7 @@
+## [3.0.5] - 2026-12-16
+
+- Enable the existing delegated protected Operations document routes in production compose; retain case-level authorization. CI and staging pending.
+
 ## [3.0.4] - 2026-12-15
 
 - Align component and native build metadata with coordinated Dhole 7.9.5 recovery; preserve existing application behavior and require CI/staging before production promotion.
