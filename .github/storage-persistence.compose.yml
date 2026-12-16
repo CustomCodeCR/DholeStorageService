@@ -1,5 +1,8 @@
 services:
   storage-api:
+    environment:
+      OperationsDocuments__Enabled: "true"
+      OperationsDocuments__OperationsBaseUrl: "http://operations-api:8080"
     volumes:
       - storage-data:/app/storage/dhole-storage
 
