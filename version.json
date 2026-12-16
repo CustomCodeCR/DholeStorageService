@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeStorageService",
-  "version": "1.7.4",
-  "ecosystemVersion": "1.162.5",
-  "releaseId": "DH-20261201-DEPLOY-OPTIMIZATION-MASTER",
-  "businessReleaseId": "DH-20261201-DEPLOY-OPTIMIZATION-MASTER",
-  "releaseStatus": "master-candidate-ci-staging-pending"
+  "version": "3.0.3",
+  "ecosystemVersion": "7.0.31",
+  "releaseId": "DH-20261212-GRANULAR-SCOPES-4000",
+  "releaseStatus": "candidate-incomplete-ci-staging-pending",
+  "businessReleaseId": "DH-20261212-GRANULAR-SCOPES-4000"
 }

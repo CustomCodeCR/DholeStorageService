@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Dhole.Storage.Api.Authorization;
 using Dhole.Storage.Api.Services;
 using Dhole.Storage.Contracts.Providers.Request;
-using Dhole.Storage.Domain.Shared;
 
 namespace Dhole.Storage.Api.Endpoints;
 
@@ -23,18 +22,9 @@ public static class StorageEndpoints
             {
                 try
                 {
-                    if (
-                        httpContext.User.Identity?.IsAuthenticated == true
-                        && !HasScope(httpContext, StorageConstants.Scopes.FilesCreate)
-                    )
-                    {
-                        return Problem(
-                            httpContext,
-                            StatusCodes.Status403Forbidden,
-                            "Storage.Forbidden",
-                            $"Se requiere el scope {StorageConstants.Scopes.FilesCreate}."
-                        );
-                    }
+                    var access = await GeneralStorageAuthorization.ResolveAsync(httpContext, GranularStorageScopeNames.FilesCreate, "Upload");
+                    if (access == GeneralStorageAccess.Unauthenticated) return Results.Unauthorized();
+                    if (access == GeneralStorageAccess.Forbidden) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
                     if (!request.HasFormContentType)
                     {
@@ -60,6 +50,9 @@ public static class StorageEndpoints
 
                     var sourceService = form["sourceService"].ToString();
                     var entityType = form["entityType"].ToString();
+                    if (access == GeneralStorageAccess.DataExtraction &&
+                        !GeneralStorageAuthorization.IsExtractionReference(sourceService, entityType))
+                        return Results.StatusCode(StatusCodes.Status403Forbidden);
                     if (!Guid.TryParse(form["entityId"].ToString(), out var entityId))
                     {
                         return Problem(
@@ -154,7 +147,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).DisableAntiforgery().RequireScope(StorageConstants.Scopes.FilesVersion);
+        ).DisableAntiforgery().RequireScope(GranularStorageScopeNames.VersionsCreate);
 
         group.MapGet(
             "/files",
@@ -180,7 +173,7 @@ public static class StorageEndpoints
                     cancellationToken
                 )
             )
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesView);
 
         group.MapGet(
             "/files/summary",
@@ -188,7 +181,7 @@ public static class StorageEndpoints
                 StorageFileApplicationService service,
                 CancellationToken cancellationToken
             ) => Results.Ok(await service.GetSummaryAsync(cancellationToken))
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesViewSummary);
 
         group.MapGet(
             "/files/{fileId:guid}",
@@ -209,7 +202,7 @@ public static class StorageEndpoints
                     )
                     : Results.Ok(result);
             }
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesViewDetail);
 
         group.MapGet(
             "/files/{fileId:guid}/content",
@@ -222,20 +215,12 @@ public static class StorageEndpoints
             {
                 try
                 {
-                    if (
-                        httpContext.User.Identity?.IsAuthenticated == true
-                        && !HasScope(httpContext, StorageConstants.Scopes.FilesDownload)
-                    )
-                    {
-                        return Problem(
-                            httpContext,
-                            StatusCodes.Status403Forbidden,
-                            "Storage.Forbidden",
-                            $"Se requiere el scope {StorageConstants.Scopes.FilesDownload}."
-                        );
-                    }
+                    var access = await GeneralStorageAuthorization.ResolveAsync(httpContext, GranularStorageScopeNames.FilesDownload, "Download");
+                    if (access == GeneralStorageAccess.Unauthenticated) return Results.Unauthorized();
+                    if (access == GeneralStorageAccess.Forbidden) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
-                    var result = await service.DownloadAsync(fileId, cancellationToken);
+                    var result = await service.DownloadAsync(fileId, cancellationToken,
+                        dataExtractionOnly: access == GeneralStorageAccess.DataExtraction);
                     return Results.File(
                         result.Content,
                         result.ContentType,
@@ -266,7 +251,7 @@ public static class StorageEndpoints
                     cancellationToken
                 )
             )
-        ).RequireScope(StorageConstants.Scopes.FilesView);
+        ).RequireScope(GranularStorageScopeNames.FilesViewByEntity);
 
         group.MapPut(
             "/files/{fileId:guid}/current-version/{versionNumber:int}",
@@ -293,7 +278,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.FilesVersion);
+        ).RequireScope(GranularStorageScopeNames.VersionsSetCurrent);
 
         group.MapDelete(
             "/files/{fileId:guid}",
@@ -318,7 +303,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.FilesDelete);
+        ).RequireScope(GranularStorageScopeNames.FilesDelete);
 
         var providers = group.MapGroup("/providers").WithTags("Storage Providers");
 
@@ -328,7 +313,7 @@ public static class StorageEndpoints
                 StorageProviderApplicationService service,
                 CancellationToken cancellationToken
             ) => Results.Ok(await service.GetAllAsync(cancellationToken))
-        ).RequireScope(StorageConstants.Scopes.ProvidersView);
+        ).RequireScope(GranularStorageScopeNames.ProvidersView);
 
         providers.MapGet(
             "/{id:guid}",
@@ -349,7 +334,7 @@ public static class StorageEndpoints
                     )
                     : Results.Ok(result);
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersView);
+        ).RequireScope(GranularStorageScopeNames.ProvidersViewDetail);
 
         providers.MapPost(
             "",
@@ -374,7 +359,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersCreate);
+        ).RequireScope(GranularStorageScopeNames.ProvidersCreate);
 
         providers.MapPut(
             "/{id:guid}",
@@ -402,7 +387,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersUpdate);
+        ).RequireScope(GranularStorageScopeNames.ProvidersEdit);
 
         providers.MapPut(
             "/{id:guid}/active/{isActive:bool}",
@@ -430,7 +415,7 @@ public static class StorageEndpoints
                     return FromException(httpContext, exception);
                 }
             }
-        ).RequireScope(StorageConstants.Scopes.ProvidersSetActive);
+        ).RequireScope(GranularStorageScopeNames.ProvidersSetActive);
 
         return app;
     }
@@ -492,28 +477,6 @@ public static class StorageEndpoints
             ?? context.User.FindFirstValue("sub")
             ?? context.User.FindFirstValue("user_id");
         return Guid.TryParse(value, out var id) ? id : null;
-    }
-
-    private static bool HasScope(HttpContext context, string requiredScope)
-    {
-        return context.User.Claims.Any(claim =>
-            IsScopeClaim(claim.Type)
-            && claim
-                .Value.Split(
-                    new[] { ' ', ',', ';' },
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                )
-                .Contains(requiredScope, StringComparer.OrdinalIgnoreCase)
-        );
-    }
-
-    private static bool IsScopeClaim(string claimType)
-    {
-        return claimType.Equals("scope", StringComparison.OrdinalIgnoreCase)
-            || claimType.Equals("scp", StringComparison.OrdinalIgnoreCase)
-            || claimType.Equals("scopes", StringComparison.OrdinalIgnoreCase)
-            || claimType.EndsWith("/scope", StringComparison.OrdinalIgnoreCase)
-            || claimType.EndsWith("/scopes", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? NullIfWhiteSpace(string? value)

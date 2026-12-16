@@ -1,0 +1,59 @@
+name: Dhole Storage CI
+
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: storage_test
+          POSTGRES_PASSWORD: storage_test
+          POSTGRES_DB: storage_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DHOLE_STORAGE_UPLOAD_TEST_POSTGRES: Host=localhost;Port=5432;Database=storage_test;Username=storage_test;Password=storage_test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Authenticate GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          dotnet nuget update source github
+          --username "$GITHUB_ACTOR"
+          --password "$GITHUB_TOKEN"
+          --store-password-in-clear-text
+          --configfile NuGet.Config
+
+      - name: Restore
+        run: dotnet restore DholeStorageService.slnx --configfile NuGet.Config
+
+      - name: Build
+        run: dotnet build DholeStorageService.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test DholeStorageService.slnx --configuration Release --no-build --verbosity normal

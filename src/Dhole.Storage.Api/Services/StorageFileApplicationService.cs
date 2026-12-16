@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dhole.Storage.Api.Authorization;
 using Dhole.Storage.Application.Abstractions.Auditing;
 using Dhole.Storage.Application.Abstractions.Services;
 using Dhole.Storage.Application.Abstractions.Storage;
@@ -35,9 +36,38 @@ public sealed class StorageFileApplicationService(
         Guid? providerId,
         string? metadataJson,
         Guid? actorUserId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        bool authorizedOperationsDocument = false,
+        Guid? operationsUploadId = null
     )
     {
+        if (!authorizedOperationsDocument)
+            return await UploadCoreAsync(formFile, sourceService, entityType, entityId, providerId,
+                metadataJson, actorUserId, cancellationToken, false, operationsUploadId);
+
+        // Npgsql retry-on-failure requires the user transaction to run inside
+        // the execution strategy. Keep the identity stable across attempts.
+        var requestId = operationsUploadId ?? Guid.NewGuid();
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        var attempted = false;
+        return await strategy.ExecuteAsync(async () =>
+        {
+            if (attempted) dbContext.ChangeTracker.Clear();
+            attempted = true;
+            return await UploadCoreAsync(formFile, sourceService, entityType, entityId, providerId,
+                metadataJson, actorUserId, cancellationToken, true, requestId);
+        });
+    }
+
+    private async Task<StoredFileResponse> UploadCoreAsync(
+        IFormFile formFile, string sourceService, string entityType, Guid entityId,
+        Guid? providerId, string? metadataJson, Guid? actorUserId, CancellationToken cancellationToken,
+        bool authorizedOperationsDocument, Guid? operationsUploadId)
+    {
+        if (OperationsDocumentStoragePolicy.IsReserved(entityType) &&
+            (!authorizedOperationsDocument || sourceService != OperationsDocumentStoragePolicy.Source ||
+             entityType != OperationsDocumentStoragePolicy.EntityType))
+            throw new InvalidOperationException("Use the authorized Operations document upload.");
         ValidateReference(sourceService, entityType, entityId);
         ValidateFile(formFile);
         ValidateMetadata(metadataJson);
@@ -47,21 +77,35 @@ public sealed class StorageFileApplicationService(
         await using var contentStream = new MemoryStream(bytes, writable: false);
         var checksum = await checksumService.CalculateAsync(contentStream, cancellationToken);
 
-        var existing = await dbContext
-            .Files.AsNoTracking()
-            .Include(x => x.References)
-            .FirstOrDefaultAsync(
-                x =>
-                    !x.IsDeleted
-                    && x.Status == FileStatus.Uploaded
-                    && x.Checksum == checksum
-                    && x.References.Any(r =>
-                        r.SourceService == sourceService
-                        && r.EntityType == entityType
-                        && r.EntityId == entityId
-                    ),
-                cancellationToken
-            );
+        // Protected document registration owns a distinct immutable Storage ID.
+        // Content hashes verify integrity, not the identity of an intentional upload.
+        // Serialize only retries of the same actor/stage/request across replicas.
+        await using var uploadTransaction = authorizedOperationsDocument
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (authorizedOperationsDocument)
+        {
+            if (actorUserId is not Guid actor || actor == Guid.Empty || operationsUploadId == Guid.Empty)
+                throw new InvalidOperationException("Invalid protected upload identity.");
+            var requestId = operationsUploadId ?? Guid.NewGuid();
+            metadataJson = JsonSerializer.Serialize(new { operationsUploadId = requestId, actorUserId = actor });
+            var lockKey = $"storage:operations-upload:{entityId:N}:{actor:N}:{requestId:N}";
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));", cancellationToken);
+        }
+
+        var candidates = dbContext.Files.AsNoTracking().Include(x => x.References)
+            .Where(x => !x.IsDeleted && x.Status == FileStatus.Uploaded &&
+                x.References.Any(r => r.SourceService == sourceService &&
+                    r.EntityType == entityType && r.EntityId == entityId));
+        var existing = authorizedOperationsDocument
+            ? await candidates.SingleOrDefaultAsync(x =>
+                EF.Functions.JsonContains(x.MetadataJson!, metadataJson!), cancellationToken)
+            : await candidates.FirstOrDefaultAsync(x => x.Checksum == checksum, cancellationToken);
+        if (authorizedOperationsDocument && existing is not null &&
+            (existing.Checksum != checksum || existing.OriginalFileName != Path.GetFileName(formFile.FileName) ||
+             existing.ContentType != formFile.ContentType.Trim()))
+            throw new InvalidOperationException("Protected upload identity already used for different content or file name.");
 
         if (existing is not null)
         {
@@ -109,6 +153,7 @@ public sealed class StorageFileApplicationService(
                 );
             }
 
+            if (uploadTransaction is not null) await uploadTransaction.CommitAsync(cancellationToken);
             return ToStoredResponse(existing, existingProvider);
         }
 
@@ -144,6 +189,7 @@ public sealed class StorageFileApplicationService(
             cancellationToken
         );
 
+        StoredFileResponse stored;
         try
         {
             var file = StorageFile.Upload(
@@ -189,7 +235,7 @@ public sealed class StorageFileApplicationService(
             );
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            return ToStoredResponse(file, provider);
+            stored = ToStoredResponse(file, provider);
         }
         catch
         {
@@ -201,6 +247,10 @@ public sealed class StorageFileApplicationService(
             );
             throw;
         }
+        // A commit response can be ambiguous; do not delete a potentially committed object.
+        // The same request identity can safely reconcile it on retry.
+        if (uploadTransaction is not null) await uploadTransaction.CommitAsync(cancellationToken);
+        return stored;
     }
 
     public async Task<StoredFileResponse> UploadVersionAsync(
@@ -325,7 +375,7 @@ public sealed class StorageFileApplicationService(
     {
         var page = Math.Max(1, pageNumber);
         var size = Math.Clamp(pageSize, 1, 100);
-        var query = dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted);
+        var query = OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -418,7 +468,7 @@ public sealed class StorageFileApplicationService(
 
     public async Task<StorageSummaryDto> GetSummaryAsync(CancellationToken cancellationToken)
     {
-        var files = dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted);
+        var files = OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking().Where(x => !x.IsDeleted));
         var totalFiles = await files.CountAsync(cancellationToken);
         var totalSize = await files.Select(x => (long?)x.SizeInBytes).SumAsync(cancellationToken) ?? 0L;
         var imageFiles = await files.CountAsync(
@@ -447,8 +497,7 @@ public sealed class StorageFileApplicationService(
 
     public async Task<FileDto?> GetAsync(Guid fileId, CancellationToken cancellationToken)
     {
-        var file = await dbContext
-            .Files.AsNoTracking()
+        var file = await OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking())
             .Include(x => x.References)
             .Include(x => x.Versions)
             .FirstOrDefaultAsync(x => x.Id == fileId && !x.IsDeleted, cancellationToken);
@@ -466,8 +515,7 @@ public sealed class StorageFileApplicationService(
         var source = sourceService.Trim();
         var type = entityType.Trim();
 
-        var files = await dbContext
-            .Files.AsNoTracking()
+        var files = await OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files.AsNoTracking())
             .Include(x => x.References)
             .Include(x => x.Versions)
             .Where(x =>
@@ -484,10 +532,15 @@ public sealed class StorageFileApplicationService(
 
     public async Task<DownloadFileDto> DownloadAsync(
         Guid fileId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? authorizedStageId = null,
+        bool dataExtractionOnly = false
     )
     {
-        var file = await GetFileWithDetailsAsync(fileId, cancellationToken);
+        var file = await GetFileWithDetailsAsync(fileId, cancellationToken, authorizedStageId);
+        if (dataExtractionOnly && (file.References.Count == 0 || file.References.Any(r =>
+            !GeneralStorageAuthorization.IsExtractionReference(r.SourceService, r.EntityType))))
+            throw new KeyNotFoundException("El archivo no existe.");
         var provider = await dbContext.Providers.AsNoTracking().FirstOrDefaultAsync(
             x => x.Id == file.ProviderId && !x.IsDeleted,
             cancellationToken
@@ -632,16 +685,29 @@ public sealed class StorageFileApplicationService(
         return provider;
     }
 
+    public sealed record OperationsDocumentMetadata(Guid Id, string FileName, string MimeType, string? Sha256, long SizeInBytes);
+
+    public async Task<OperationsDocumentMetadata> GetOperationsDocumentMetadataAsync(Guid fileId, Guid stageId, CancellationToken ct)
+    {
+        var file = await GetFileWithDetailsAsync(fileId, ct, stageId);
+        return new(file.Id, file.OriginalFileName, file.ContentType, file.Checksum, file.SizeInBytes);
+    }
+
     private async Task<StorageFile> GetFileWithDetailsAsync(
         Guid fileId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Guid? authorizedStageId = null
     )
     {
-        return await dbContext
-            .Files.Include(x => x.References)
-            .Include(x => x.Versions)
+        var query = authorizedStageId.HasValue
+            ? dbContext.Files.AsQueryable()
+            : OperationsDocumentStoragePolicy.ExcludeProtected(dbContext.Files);
+        var file = await query.Include(x => x.References).Include(x => x.Versions)
             .FirstOrDefaultAsync(x => x.Id == fileId && !x.IsDeleted, cancellationToken)
             ?? throw new KeyNotFoundException("El archivo no existe.");
+        if (authorizedStageId.HasValue && !OperationsDocumentStoragePolicy.MatchesStage(file, authorizedStageId.Value))
+            throw new KeyNotFoundException("El archivo no existe.");
+        return file;
     }
 
     private async Task<byte[]> ReadFormFileAsync(
