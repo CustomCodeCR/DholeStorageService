@@ -20,7 +20,8 @@ public sealed class StorageFileApplicationService(
     IChecksumService checksumService,
     IStorageAuditService auditService,
     IConfiguration configuration,
-    ILogger<StorageFileApplicationService> logger
+    ILogger<StorageFileApplicationService> logger,
+    IOperationsDocumentMalwareScanner? malwareScanner = null
 )
 {
     private readonly long _maximumFileSizeBytes = ReadPositiveLong(
@@ -74,6 +75,14 @@ public sealed class StorageFileApplicationService(
 
         var provider = await ResolveProviderAsync(providerId, cancellationToken);
         var bytes = await ReadFormFileAsync(formFile, cancellationToken);
+        var contentType = string.IsNullOrWhiteSpace(formFile.ContentType) ? "application/octet-stream" : formFile.ContentType.Trim();
+        if (authorizedOperationsDocument)
+        {
+            contentType = OperationsDocumentStoragePolicy.ValidateFile(formFile.FileName, formFile.ContentType, bytes)
+                ?? throw new InvalidOperationException("OPERATIONS_DOCUMENT_FORMAT_INVALID");
+            if (malwareScanner is null) throw new OperationsDocumentMalwareUnavailableException();
+            await malwareScanner.ScanAsync(bytes, cancellationToken);
+        }
         await using var contentStream = new MemoryStream(bytes, writable: false);
         var checksum = await checksumService.CalculateAsync(contentStream, cancellationToken);
 
@@ -104,7 +113,7 @@ public sealed class StorageFileApplicationService(
             : await candidates.FirstOrDefaultAsync(x => x.Checksum == checksum, cancellationToken);
         if (authorizedOperationsDocument && existing is not null &&
             (existing.Checksum != checksum || existing.OriginalFileName != Path.GetFileName(formFile.FileName) ||
-             existing.ContentType != formFile.ContentType.Trim()))
+             existing.ContentType != contentType))
             throw new InvalidOperationException("Protected upload identity already used for different content or file name.");
 
         if (existing is not null)
@@ -168,9 +177,6 @@ public sealed class StorageFileApplicationService(
             entityId,
             storedFileName
         );
-        var contentType = string.IsNullOrWhiteSpace(formFile.ContentType)
-            ? "application/octet-stream"
-            : formFile.ContentType.Trim();
         var objectStore = objectStoreResolver.Resolve(provider.ProviderType);
 
         await using var uploadStream = new MemoryStream(bytes, writable: false);
@@ -552,6 +558,16 @@ public sealed class StorageFileApplicationService(
             cancellationToken
         );
 
+        if (authorizedStageId.HasValue && !string.IsNullOrWhiteSpace(file.Checksum))
+        {
+            var returnedChecksum = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(result.Content));
+            if (!string.Equals(returnedChecksum, file.Checksum, StringComparison.OrdinalIgnoreCase))
+            {
+                logger.LogError("Protected file integrity mismatch for {FileId}.", file.Id);
+                throw new IOException("OPERATIONS_DOCUMENT_INTEGRITY_INVALID");
+            }
+        }
+
         await auditService.PublishAsync(
             new StorageAuditEvent(
                 "storage.file.downloaded",
@@ -685,12 +701,14 @@ public sealed class StorageFileApplicationService(
         return provider;
     }
 
-    public sealed record OperationsDocumentMetadata(Guid Id, string FileName, string MimeType, string? Sha256, long SizeInBytes);
+    public sealed record OperationsDocumentMetadata(Guid Id, string FileName, string MimeType, string? Sha256,
+        long SizeInBytes, Guid? UploadedByUserId, DateTime CreatedAtUtc);
 
     public async Task<OperationsDocumentMetadata> GetOperationsDocumentMetadataAsync(Guid fileId, Guid stageId, CancellationToken ct)
     {
         var file = await GetFileWithDetailsAsync(fileId, ct, stageId);
-        return new(file.Id, file.OriginalFileName, file.ContentType, file.Checksum, file.SizeInBytes);
+        return new(file.Id, file.OriginalFileName, file.ContentType, file.Checksum, file.SizeInBytes,
+            Guid.TryParse(file.CreatedBy, out var actor) ? actor : null, file.CreatedAtUtc);
     }
 
     private async Task<StorageFile> GetFileWithDetailsAsync(

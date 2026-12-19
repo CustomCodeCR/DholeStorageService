@@ -57,6 +57,7 @@ builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddApplication();
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddSingleton<IOperationsDocumentMalwareScanner, OperationsDocumentMalwareScanner>();
 builder.Services.AddScoped<StorageFileApplicationService>();
 builder.Services.AddHttpClient("operations-document-authorization", client => client.Timeout = TimeSpan.FromSeconds(8))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -73,13 +74,20 @@ app.UseMiddleware<AuditEndpointMiddleware>();
 
 app.MapGet(
     "/health",
-    () => Results.Ok(new
+    (IOperationsDocumentMalwareScanner scanner) =>
     {
-        status = "Healthy",
-        service = "DholeStorageService",
-        port = httpPort,
-        maximumFileSizeBytes,
-    })
+        var scannerRequired = builder.Configuration.GetValue<bool>("OperationsDocuments:Enabled");
+        var scannerReady = scanner.IsReady();
+        var status = !scannerRequired || scannerReady;
+        return Results.Json(new
+        {
+            status = status ? "Healthy" : "Unhealthy",
+            service = "DholeStorageService",
+            port = httpPort,
+            maximumFileSizeBytes,
+            operationsDocumentAntimalwareReady = scannerReady
+        }, statusCode: status ? 200 : 503);
+    }
 ).AllowAnonymous();
 
 app.MapGet(

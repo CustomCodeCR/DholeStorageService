@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Dhole.Storage.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Dhole.Storage.Application\Dhole.Storage.Application.csproj" />
     <ProjectReference Include="..\Dhole.Storage.Infrastructure\Dhole.Storage.Infrastructure.csproj" />
     <ProjectReference Include="..\Dhole.Storage.Persistence\Dhole.Storage.Persistence.csproj" />
