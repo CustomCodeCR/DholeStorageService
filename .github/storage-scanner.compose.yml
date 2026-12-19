@@ -1,0 +1,7 @@
+services:
+  storage-api:
+    volumes:
+      - storage-clamav-definitions:/var/lib/clamav
+
+volumes:
+  storage-clamav-definitions:

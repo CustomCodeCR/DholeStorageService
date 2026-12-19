@@ -24,7 +24,8 @@ public sealed class OperationsDocumentEndpointScopeTests
         {
             ["/api/v1/storage/operations-documents/{stageId:guid}/files"] = "dhole.storage.operations-documents.create",
             ["/api/v1/storage/operations-documents/{stageId:guid}/files/{fileId:guid}/registration"] = "dhole.storage.operations-documents.view-registration",
-            ["/api/v1/storage/operations-documents/{stageId:guid}/files/{fileId:guid}/content"] = "dhole.storage.operations-documents.download"
+            ["/api/v1/storage/operations-documents/{stageId:guid}/files/{fileId:guid}/content"] = "dhole.storage.operations-documents.download",
+            ["/api/v1/storage/operations-documents/{stageId:guid}/files/{fileId:guid}/preview"] = "dhole.storage.operations-documents.download"
         };
         Assert.AreEqual(expected.Count, routes.Length);
         foreach (var route in routes)

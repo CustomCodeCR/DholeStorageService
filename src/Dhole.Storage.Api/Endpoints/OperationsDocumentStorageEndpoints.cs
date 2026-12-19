@@ -28,13 +28,6 @@ public static class OperationsDocumentStorageEndpoints
             var file = form.Files.GetFile("file");
             if (file is null || file.Length < 5)
                 return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
-            await using (var stream = file.OpenReadStream())
-            {
-                var header = new byte[(int)Math.Min(12, file.Length)];
-                await stream.ReadExactlyAsync(header, ct);
-                if (!OperationsDocumentStoragePolicy.IsSupportedFile(file.FileName, file.ContentType, header))
-                    return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
-            }
             try
             {
                 var actor = http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? http.User.FindFirst("sub")?.Value;
@@ -44,6 +37,9 @@ public static class OperationsDocumentStorageEndpoints
                     authorizedOperationsDocument: true, operationsUploadId: uploadId);
                 return Results.Ok(await service.GetOperationsDocumentMetadataAsync(result.Id, stageId, ct));
             }
+            catch (OperationsDocumentMalwareRejectedException) { return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_MALWARE_REJECTED" }); }
+            catch (OperationsDocumentMalwareUnavailableException) { return Results.Json(new { code = "OPERATIONS_DOCUMENT_SCAN_UNAVAILABLE" }, statusCode: 503); }
+            catch (InvalidOperationException ex) when (ex.Message == "OPERATIONS_DOCUMENT_FORMAT_INVALID") { return Results.BadRequest(new { code = ex.Message }); }
             catch (InvalidOperationException) { return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_UPLOAD_INVALID" }); }
         }).DisableAntiforgery().RequireScope(GranularStorageScopeNames.OperationsDocumentsCreate);
 
@@ -67,6 +63,23 @@ public static class OperationsDocumentStorageEndpoints
                 return Results.File(result.Content, "application/octet-stream", result.FileName, enableRangeProcessing: false);
             }
             catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (IOException ex) when (ex.Message == "OPERATIONS_DOCUMENT_INTEGRITY_INVALID") { return Results.Conflict(new { code = ex.Message }); }
+        }).RequireScope(GranularStorageScopeNames.OperationsDocumentsDownload);
+        group.MapGet("/files/{fileId:guid}/preview", async (Guid stageId, Guid fileId, HttpContext http,
+            StorageFileApplicationService service, IHttpClientFactory factory, IConfiguration config, CancellationToken ct) =>
+        {
+            if (!await Allowed(http, factory, config, stageId, fileId, ct)) return Results.StatusCode(403);
+            try
+            {
+                var result = await service.DownloadAsync(fileId, ct, stageId);
+                var preview = await OperationsDocumentPreview.CreateAsync(result, ct);
+                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+                return preview is null ? Results.StatusCode(415) : Results.File(preview.Content, preview.MimeType);
+            }
+            catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (IOException ex) when (ex.Message == "OPERATIONS_DOCUMENT_INTEGRITY_INVALID") { return Results.Conflict(new { code = ex.Message }); }
         }).RequireScope(GranularStorageScopeNames.OperationsDocumentsDownload);
         return app;
     }

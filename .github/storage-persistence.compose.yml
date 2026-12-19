@@ -5,6 +5,7 @@ services:
       OperationsDocuments__OperationsBaseUrl: "http://operations-api:8080"
     volumes:
       - storage-data:/app/storage/dhole-storage
+      - storage-clamav-definitions:/var/lib/clamav
 
   storage-workers:
     volumes:
@@ -12,3 +13,4 @@ services:
 
 volumes:
   storage-data:
+  storage-clamav-definitions:
