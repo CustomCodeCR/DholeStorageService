@@ -19,6 +19,12 @@ namespace Dhole.Storage.IntegrationTests;
 [TestClass]
 public sealed class OperationsDocumentUploadIdentityTests
 {
+    private sealed class CleanTestScanner : IOperationsDocumentMalwareScanner
+    {
+        public bool IsReady() => true;
+        public Task ScanAsync(byte[] content, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     [TestMethod]
     public async Task SameNameAndContentCanBeSeparateDocumentsButRetryKeepsIdentity()
     {
@@ -43,7 +49,7 @@ public sealed class OperationsDocumentUploadIdentityTests
 
             StorageFileApplicationService Service(ServiceDbContext context) => new(context, resolver,
                 new FileNameGenerator(), new PathResolver(), new ChecksumService(), new StorageAuditService(context),
-                configuration, NullLogger<StorageFileApplicationService>.Instance);
+                configuration, NullLogger<StorageFileApplicationService>.Instance, new CleanTestScanner());
 
             async Task<Guid> Upload(ServiceDbContext context, Guid request, string content, string name = "factura.pdf",
                 Guid? user = null, bool isProtected = true)
