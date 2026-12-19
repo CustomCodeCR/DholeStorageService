@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Security.Cryptography;
 using Dhole.Storage.Api.Authorization;
 using Dhole.Storage.Api.Services;
 using Dhole.Storage.Contracts.Files.Response;
@@ -66,10 +67,85 @@ public sealed class OperationsDocumentFormatAndPreviewTests
             scanner.ScanAsync("document"u8.ToArray(), CancellationToken.None));
     }
 
+    private static void RequireNativeTool(string tool)
+    {
+        if (File.Exists("/usr/bin/" + tool)) return;
+        if (string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+            Assert.Fail($"Required native document tool '{tool}' is missing in CI.");
+        Assert.Inconclusive($"Native document tool '{tool}' is not installed locally.");
+    }
+
+    [TestMethod]
+    public async Task MalwareNativeEngineWithIsolatedSignatureDatabaseRejectsEicarAndFailsClosed()
+    {
+        RequireNativeTool("clamscan");
+        var root = Path.Combine(Path.GetTempPath(), "dhole-clamav-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            // EICAR is an industry-standard harmless test string, not executable malware.
+            var eicar = Encoding.ASCII.GetBytes("X5O!P%@AP[4" + "\\PZX54(P^)7CC)7}$" +
+                "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*");
+            Assert.AreEqual(68, eicar.Length);
+            var hash = Convert.ToHexString(MD5.HashData(eicar)).ToLowerInvariant();
+            var signature = Path.Combine(root, "dhole.hdb");
+            await File.WriteAllTextAsync(signature, $"{hash}:{eicar.Length}:Dhole.Test.EICAR\n");
+            var config = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["OperationsDocuments:MalwareDatabaseDirectory"] = root }).Build();
+            var scanner = new OperationsDocumentMalwareScanner(config, NullLogger<OperationsDocumentMalwareScanner>.Instance);
+
+            // Isolated fixture signatures may never make production readiness pass.
+            Assert.IsFalse(scanner.IsReady());
+            await Assert.ThrowsExactlyAsync<OperationsDocumentMalwareUnavailableException>(() =>
+                scanner.ScanAsync("clean fixture"u8.ToArray(), CancellationToken.None));
+            // Exercise the same native process boundary as protected uploads.
+            await scanner.ScanNativeAsync("clean fixture"u8.ToArray(), CancellationToken.None);
+            await Assert.ThrowsExactlyAsync<OperationsDocumentMalwareRejectedException>(() =>
+                scanner.ScanNativeAsync(eicar, CancellationToken.None));
+            File.Delete(signature);
+            await Assert.ThrowsExactlyAsync<OperationsDocumentMalwareUnavailableException>(() =>
+                scanner.ScanNativeAsync("clean fixture"u8.ToArray(), CancellationToken.None));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
+    public async Task PdfPreviewRasterizesFirstPage()
+    {
+        RequireNativeTool("pdftoppm");
+        // Generate minimal valid PDF in memory with accurate xref offsets.
+        using var pdf = new MemoryStream();
+        void Write(string value) => pdf.Write(Encoding.ASCII.GetBytes(value));
+        Write("%PDF-1.4\n");
+        string[] objects =
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 64 64] /Contents 4 0 R >>",
+            "<< /Length 14 >>\nstream\n0 0 32 32 re f\nendstream"
+        ];
+        var offsets = new List<long> { 0 };
+        for (var i = 0; i < objects.Length; i++)
+        {
+            offsets.Add(pdf.Position);
+            Write($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+        }
+        var xref = pdf.Position;
+        Write($"xref\n0 {offsets.Count}\n0000000000 65535 f \n");
+        foreach (var offset in offsets.Skip(1)) Write($"{offset:0000000000} 00000 n \n");
+        Write($"trailer\n<< /Size {offsets.Count} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        var bytes = pdf.ToArray();
+        var preview = await OperationsDocumentPreview.CreateAsync(new DownloadFileDto(
+            new MemoryStream(bytes), "booking.pdf", "application/pdf", bytes.Length), CancellationToken.None);
+        Assert.IsNotNull(preview);
+        Assert.AreEqual("image/png", preview.MimeType);
+        Assert.IsTrue(preview.Content.AsSpan().StartsWith(new byte[] { 137,80,78,71,13,10,26,10 }));
+    }
+
     [TestMethod]
     public async Task ImagePreviewRasterizesOriginal()
     {
-        if (!File.Exists("/usr/bin/ffmpeg")) Assert.Inconclusive("Native image preview binary not installed.");
+        RequireNativeTool("ffmpeg");
         // Valid one-pixel GIF with no embedded executable content.
         var gif = Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
         var preview = await OperationsDocumentPreview.CreateAsync(new DownloadFileDto(
