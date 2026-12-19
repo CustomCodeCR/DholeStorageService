@@ -4,7 +4,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 EXPOSE 5207
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg \
+  && apt-get install -y --no-install-recommends ffmpeg clamav clamav-freshclam poppler-utils antiword catdoc curl \
   && rm -rf /var/lib/apt/lists/*
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -30,4 +30,6 @@ WORKDIR /app
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DOTNET_ENVIRONMENT=Production
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "Dhole.Storage.Api.dll"]
+COPY ["src/Dhole.Storage.Api/start-storage.sh", "/app/start-storage.sh"]
+RUN chmod 0755 /app/start-storage.sh
+ENTRYPOINT ["/app/start-storage.sh"]

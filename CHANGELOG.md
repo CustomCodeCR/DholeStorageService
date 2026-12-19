@@ -1,5 +1,11 @@
 ## [3.0.5] - 2026-12-16
 
+## [3.1.0] - 2026-12-19
+
+- Protect Operations document uploads with canonical format detection, local antimalware scanning and fail-closed readiness.
+- Provide authorized inert previews of PDF, supported images and modern Office files; retain original downloads and immutable physical versions.
+- Return authenticated uploader and persisted creation timestamp in protected document metadata.
+
 - Enable the existing delegated protected Operations document routes in production compose; retain case-level authorization. CI and staging pending.
 
 ## [3.0.4] - 2026-12-15

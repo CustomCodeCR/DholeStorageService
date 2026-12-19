@@ -158,6 +158,12 @@ jobs:
           set -euo pipefail
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$STORAGE_PERSISTENCE_FILE" -p "$COMPOSE_PROJECT" up -d --no-deps --force-recreate --pull never storage-api storage-workers
           docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$STORAGE_PERSISTENCE_FILE" -p "$COMPOSE_PROJECT" ps storage-api storage-workers
+          for attempt in $(seq 1 60); do
+            if docker compose --env-file "$DHOLE_ENV_FILE" -f "$COMPOSE_FILE" -f "$STORAGE_PERSISTENCE_FILE" -p "$COMPOSE_PROJECT" exec -T storage-api curl -fsS --max-time 3 http://localhost:5207/health; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::Storage antimalware readiness not confirmed."
+          exit 1
       - name: Record 300 second deployment SLO
         if: always()
         continue-on-error: true
