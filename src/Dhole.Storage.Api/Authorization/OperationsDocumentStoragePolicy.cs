@@ -178,6 +178,19 @@ public static class OperationsDocumentStoragePolicy
     public static IQueryable<StorageFile> ExcludeProtected(IQueryable<StorageFile> files) =>
         files.Where(f => !f.References.Any(r => r.EntityType.Trim().ToLower() == NormalizedEntityType));
 
+    // Attest the physical version used by Operations, not a mutable general-storage pointer.
+    public static Guid? ImmutableArtifactVersion(StorageFile file, Guid stageId)
+    {
+        if (!MatchesStage(file, stageId) || file.Checksum is not { Length: 64 } ||
+            !file.Checksum.All(Uri.IsHexDigit) || file.SizeInBytes <= 0 || file.Versions.Count != 1)
+            return null;
+        var version = file.Versions.Single();
+        return !version.IsDeleted && version.VersionNumber == 1 && version.FileId == file.Id &&
+            version.Path == file.Path && version.SizeInBytes == file.SizeInBytes &&
+            string.Equals(version.Checksum, file.Checksum, StringComparison.OrdinalIgnoreCase)
+            ? version.Id : null;
+    }
+
     public static bool MatchesStage(StorageFile file, Guid stageId) =>
         stageId != Guid.Empty && !file.IsDeleted && file.CurrentVersionNumber == 1 &&
         file.References.Count == 1 && file.References.All(r =>
