@@ -702,13 +702,14 @@ public sealed class StorageFileApplicationService(
     }
 
     public sealed record OperationsDocumentMetadata(Guid Id, string FileName, string MimeType, string? Sha256,
-        long SizeInBytes, Guid? UploadedByUserId, DateTime CreatedAtUtc);
+        long SizeInBytes, Guid? UploadedByUserId, DateTime CreatedAtUtc, Guid? StorageArtifactVersionId, bool ImmutableArtifact);
 
     public async Task<OperationsDocumentMetadata> GetOperationsDocumentMetadataAsync(Guid fileId, Guid stageId, CancellationToken ct)
     {
         var file = await GetFileWithDetailsAsync(fileId, ct, stageId);
+        var versionId = OperationsDocumentStoragePolicy.ImmutableArtifactVersion(file, stageId);
         return new(file.Id, file.OriginalFileName, file.ContentType, file.Checksum, file.SizeInBytes,
-            Guid.TryParse(file.CreatedBy, out var actor) ? actor : null, file.CreatedAtUtc);
+            Guid.TryParse(file.CreatedBy, out var actor) ? actor : null, file.CreatedAtUtc, versionId, versionId.HasValue);
     }
 
     private async Task<StorageFile> GetFileWithDetailsAsync(

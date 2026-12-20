@@ -1,3 +1,7 @@
+## [3.2.0] - 2026-12-20
+
+- Acredita la identidad de versión física inmutable y SHA-256 de archivos protegidos de Operations para contratos documentales.
+
 ## [3.0.5] - 2026-12-16
 
 ## [3.1.0] - 2026-12-19

@@ -43,6 +43,17 @@ public sealed class OperationsDocumentStoragePolicyTests
     }
 
     [TestMethod]
+    public void ArtifactAttestationIsBoundToExactPhysicalVersionAndStage()
+    {
+        var stage = Guid.NewGuid();
+        var file = Create(OperationsDocumentStoragePolicy.Source, OperationsDocumentStoragePolicy.EntityType, stage);
+        Assert.AreEqual(file.Versions.Single().Id, OperationsDocumentStoragePolicy.ImmutableArtifactVersion(file, stage));
+        Assert.IsNull(OperationsDocumentStoragePolicy.ImmutableArtifactVersion(file, Guid.NewGuid()));
+        file.AddVersion("replacement.pdf", "replacement.pdf", 100, new string('b', 64), Guid.NewGuid());
+        Assert.IsNull(OperationsDocumentStoragePolicy.ImmutableArtifactVersion(file, stage));
+    }
+
+    [TestMethod]
     public void GenericInventoryExcludesReservedReferencesButKeepsLegacyFiles()
     {
         var stage = Guid.NewGuid();
