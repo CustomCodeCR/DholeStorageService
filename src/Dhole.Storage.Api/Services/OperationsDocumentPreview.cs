@@ -33,6 +33,12 @@ public static class OperationsDocumentPreview
             if (extension == ".pdf") return await RasterizePdfAsync(content, ct);
             if (extension is ".doc" or ".xls") return await LegacyOfficeToTextAsync(content, extension, ct);
             if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".tiff" or ".tif" or ".bmp" or ".heic" or ".heif")) return null;
+            if (extension is ".heic" or ".heif")
+                return await RasterizeAsync(content, "/usr/bin/convert", [
+                    "-regard-warnings", "-limit", "memory", "128MiB", "-limit", "map", "128MiB",
+                    "-limit", "disk", "0", "-limit", "thread", "1", "-limit", "time", "15",
+                    "-limit", "width", "30000", "-limit", "height", "30000",
+                    "HEIC:-[0]", "-resize", "1600x1600>", "-strip", "PNG:-"], ct);
             return await RasterizeAsync(content, "/usr/bin/ffmpeg", [
                 "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "pipe",
                 "-max_alloc", "134217728", "-max_pixels", "30000000", "-threads", "1",
@@ -42,6 +48,58 @@ public static class OperationsDocumentPreview
         catch (Exception ex) when (ex is InvalidDataException or XmlException
             or IOException or System.ComponentModel.Win32Exception or NotSupportedException)
         { return null; }
+    }
+
+    // Decode all frames through explicitly selected image coders. This is a
+    // validation pass only: never replace or transcode the original upload.
+    public static async Task<bool> IsDecodableImageAsync(byte[] bytes, string mimeType, CancellationToken ct)
+    {
+        var coder = mimeType switch
+        {
+            "image/jpeg" => "JPEG", "image/png" => "PNG", "image/webp" => "WEBP",
+            "image/gif" => "GIF", "image/tiff" => "TIFF", "image/bmp" => "BMP",
+            "image/heic" or "image/heif" => "HEIC", _ => null
+        };
+        if (coder is null) return false;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        var entered = false;
+        Process? process = null;
+        try
+        {
+            await ConversionGate.WaitAsync(deadline.Token);
+            entered = true;
+            var start = new ProcessStartInfo("/usr/bin/convert")
+            {
+                UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
+                RedirectStandardError = true, CreateNoWindow = true
+            };
+            foreach (var arg in new[] { "-regard-warnings", "-limit", "memory", "128MiB",
+                "-limit", "map", "128MiB", "-limit", "disk", "0", "-limit", "thread", "1",
+                "-limit", "time", "15", "-limit", "width", "30000", "-limit", "height", "30000",
+                coder + ":-", "null:" })
+                start.ArgumentList.Add(arg);
+            process = Process.Start(start);
+            if (process is null) return false;
+            var stdout = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, deadline.Token);
+            var stderr = process.StandardError.BaseStream.CopyToAsync(Stream.Null, deadline.Token);
+            try { await process.StandardInput.BaseStream.WriteAsync(bytes, deadline.Token); }
+            finally { process.StandardInput.Close(); }
+            await process.WaitForExitAsync(deadline.Token);
+            await Task.WhenAll(stdout, stderr);
+            return process.ExitCode == 0;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return false; }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return false; }
+        finally
+        {
+            if (process is not null)
+            {
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                process.Dispose();
+            }
+            if (entered) ConversionGate.Release();
+        }
     }
 
     private static XDocument? ReadXml(ZipArchive archive, string path)
