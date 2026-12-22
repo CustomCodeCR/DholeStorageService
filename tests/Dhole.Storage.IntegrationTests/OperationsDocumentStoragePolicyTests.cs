@@ -22,6 +22,20 @@ public sealed class OperationsDocumentStoragePolicyTests
     }
 
     [TestMethod]
+    public void AdditionalFormatsAreDownloadOnlyAndExecutablesAreRejected()
+    {
+        Assert.AreEqual("application/octet-stream", OperationsDocumentStoragePolicy.ValidateFile("contact.vcf", "text/vcard", "BEGIN:VCARD\r\nFN:Agent\r\nEND:VCARD"u8.ToArray()));
+        Assert.AreEqual("application/octet-stream", OperationsDocumentStoragePolicy.ValidateFile("mail.eml", "", "Subject: Booking\r\n\r\nDetails"u8.ToArray()));
+        Assert.AreEqual("application/octet-stream", OperationsDocumentStoragePolicy.ValidateFile("legacy.wps", "", "Legacy data"u8.ToArray()));
+        Assert.AreEqual("application/octet-stream", OperationsDocumentStoragePolicy.ValidateFile("vector.svg", "image/svg+xml", "<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray()));
+        Assert.IsNull(OperationsDocumentStoragePolicy.ValidateFile("malware.exe", "", "MZ00"u8.ToArray()));
+        Assert.IsNull(OperationsDocumentStoragePolicy.ValidateFile("renamed.txt", "", "MZ00"u8.ToArray()));
+        Assert.IsNull(OperationsDocumentStoragePolicy.ValidateFile("renamed.dat", "", new byte[] { 0x7f, 0x45, 0x4c, 0x46 }));
+        Assert.IsNull(OperationsDocumentStoragePolicy.ValidateFile("fake.pptx", "", "not a package"u8.ToArray()));
+        Assert.IsNull(OperationsDocumentStoragePolicy.ValidateFile("fake.pdf", "", "not a PDF"u8.ToArray()));
+    }
+
+    [TestMethod]
     public void ProtectedNamespaceIsReservedRegardlessOfCaseOrWhitespace()
     {
         Assert.IsTrue(OperationsDocumentStoragePolicy.IsReserved(" operationscasestagedocument "));
