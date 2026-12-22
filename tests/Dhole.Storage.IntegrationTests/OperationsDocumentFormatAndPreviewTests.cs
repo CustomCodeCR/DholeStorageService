@@ -57,6 +57,16 @@ public sealed class OperationsDocumentFormatAndPreviewTests
     }
 
     [TestMethod]
+    public async Task ImageDecoderRejectsTruncatedContentWithValidSignature()
+    {
+        RequireNativeTool("convert");
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGUExURf8AAP///0EdNBEAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gwWDRwHu0IsqwAAAAxJREFUCNdjYGBgAAAABAABJzQnCgAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0xMi0yMlQxMzoyODowNyswMDowMJL7/mIAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTItMjJUMTM6Mjg6MDcrMDA6MDDjpkbeAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTEyLTIyVDEzOjI4OjA3KzAwOjAwtLNnAQAAAABJRU5ErkJggg==");
+        Assert.IsTrue(await OperationsDocumentPreview.IsDecodableImageAsync(png, "image/png", CancellationToken.None));
+        Assert.IsFalse(await OperationsDocumentPreview.IsDecodableImageAsync(png[..25], "image/png", CancellationToken.None));
+        Assert.IsFalse(await OperationsDocumentPreview.IsDecodableImageAsync(png, "image/jpeg", CancellationToken.None));
+    }
+
+    [TestMethod]
     public async Task MalwareScannerFailsClosedWithoutDefinitions()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(

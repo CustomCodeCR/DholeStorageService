@@ -4,7 +4,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 EXPOSE 5207
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg clamav clamav-freshclam poppler-utils antiword catdoc curl \
+  && apt-get install -y --no-install-recommends ffmpeg imagemagick clamav clamav-freshclam poppler-utils antiword catdoc curl \
   && rm -rf /var/lib/apt/lists/*
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
