@@ -36,12 +36,56 @@ public static class OperationsDocumentStoragePolicy
                     return ContainsCompoundStream(bytes, "WordDocument") ? canonical : null;
                 case ".xls":
                     return ContainsCompoundStream(bytes, "Workbook") || ContainsCompoundStream(bytes, "Book") ? canonical : null;
+                case ".svg":
+                    using (var reader = XmlReader.Create(new MemoryStream(bytes), new XmlReaderSettings
+                    { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 10_000_000 }))
+                        return XDocument.Load(reader).Root?.Name.LocalName == "svg" ? canonical : null;
                 default:
                     return canonical;
             }
         }
         catch (InvalidDataException) { return null; }
         catch (XmlException) { return null; }
+    }
+
+    // Additional formats are deliberately download-only, never passed to a renderer.
+    // The protected upload still requires the fail-closed malware scan and size limit.
+    private static readonly HashSet<string> DownloadOnly = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".docm", ".dot", ".dotx", ".dotm", ".xlsm", ".xlsb", ".xlt", ".xltx", ".xltm", ".xlw", ".pptx", ".ppt", ".pptm", ".pps", ".ppsx", ".ppsm", ".txt", ".rtf", ".csv", ".tsv", ".log", ".odt", ".ods", ".odp", ".eml", ".msg", ".mht", ".mhtml", ".vcf", ".ics", ".ico", ".svg", ".zip", ".rar", ".7z", ".tar", ".gz", ".xml", ".json", ".edi", ".dat", ".djvu", ".xps", ".oxps", ".wps", ".wks", ".wpd", ".123", ".dbf", ".sxw", ".sxc", ".sxi", ".dwg", ".dxf", ".ai", ".eps", ".psd", ".mp3", ".wav", ".m4a", ".ogg", ".mp4", ".mov", ".avi", ".wmv", ".mkv"
+    };
+
+    private static bool IsDownloadOnly(string ext, ReadOnlySpan<byte> header)
+    {
+        if (!DownloadOnly.Contains(ext) || header.IsEmpty ||
+            header.StartsWith("MZ"u8) || header.StartsWith(new byte[] { 0x7f, 0x45, 0x4c, 0x46 }) ||
+            header.StartsWith("#!"u8) || header.StartsWith(new byte[] { 0xca, 0xfe, 0xba, 0xbe }) ||
+            header.StartsWith(new byte[] { 0xbe, 0xba, 0xfe, 0xca }) || header.StartsWith(new byte[] { 0xfe, 0xed, 0xfa, 0xce }) ||
+            header.StartsWith(new byte[] { 0xce, 0xfa, 0xed, 0xfe }) ||
+            header.StartsWith(new byte[] { 0xfe, 0xed, 0xfa, 0xcf }) ||
+            header.StartsWith(new byte[] { 0xcf, 0xfa, 0xed, 0xfe })) return false;
+        return ext switch
+        {
+            ".docm" or ".dotx" or ".dotm" or ".xlsm" or ".xlsb" or ".xltx" or ".xltm" or
+            ".pptx" or ".pptm" or ".ppsx" or ".ppsm" or ".odt" or ".ods" or ".odp" or
+            ".xps" or ".oxps" or ".sxw" or ".sxc" or ".sxi" or ".zip" => header.StartsWith("PK\x03\x04"u8) || header.StartsWith("PK\x05\x06"u8),
+            ".dot" or ".xlt" or ".ppt" or ".pps" or ".msg" => header.StartsWith(CompoundSignature),
+            ".rar" => header.StartsWith("Rar!\x1a\x07"u8),
+            ".7z" => header.StartsWith(new byte[] { 0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c }),
+            ".gz" => header.StartsWith(new byte[] { 0x1f, 0x8b }),
+            ".rtf" => header.StartsWith("{\\rtf"u8),
+            ".svg" => header.IndexOf("<svg"u8) >= 0 && (header.IndexOf("</svg>"u8) >= 0 || header.IndexOf("/>"u8) >= 0),
+            ".ico" => header.StartsWith(new byte[] { 0, 0, 1, 0 }),
+            ".psd" => header.StartsWith("8BPS"u8),
+            ".dwg" => header.StartsWith("AC10"u8),
+            ".eps" => header.StartsWith("%!PS"u8) || header.StartsWith(new byte[] { 0xc5, 0xd0, 0xd3, 0xc6 }),
+            ".wav" or ".avi" => header.StartsWith("RIFF"u8),
+            ".ogg" => header.StartsWith("OggS"u8),
+            ".djvu" => header.StartsWith("AT&TFORM"u8),
+            ".mkv" => header.StartsWith(new byte[] { 0x1a, 0x45, 0xdf, 0xa3 }),
+            ".mp4" or ".mov" or ".m4a" => header.Length >= 8 && (header[4..8].SequenceEqual("ftyp"u8) || header[4..8].SequenceEqual("moov"u8) || header[4..8].SequenceEqual("mdat"u8)),
+            _ => true // Legacy and textual formats have no universal magic; validate by extension and malware scan.
+        };
     }
 
     private static string? DetectMimeType(string fileName, string? mime, ReadOnlySpan<byte> header)
@@ -63,7 +107,7 @@ public static class OperationsDocumentStoragePolicy
             ".xlsx" when header.StartsWith("PK\x03\x04"u8) => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             _ => null
         };
-        if (detected is null) return null;
+        if (detected is null) return IsDownloadOnly(ext, header) ? "application/octet-stream" : null;
 
         var supplied = mime?.Split(';', 2)[0].Trim().ToLowerInvariant();
         return supplied is null or "" or "application/octet-stream" ||

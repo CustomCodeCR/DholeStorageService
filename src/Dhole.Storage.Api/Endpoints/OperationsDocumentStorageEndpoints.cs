@@ -26,7 +26,7 @@ public static class OperationsDocumentStorageEndpoints
                 uploadId = parsedUploadId;
             }
             var file = form.Files.GetFile("file");
-            if (file is null || file.Length < 5)
+            if (file is null || file.Length <= 0)
                 return Results.BadRequest(new { code = "OPERATIONS_DOCUMENT_FORMAT_INVALID" });
             try
             {
