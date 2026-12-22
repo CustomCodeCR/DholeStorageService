@@ -42,8 +42,8 @@ jobs:
       - name: Install native document security and preview tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils antiword catdoc clamav
-          for tool in ffmpeg pdftoppm antiword xls2csv clamscan; do test -x "/usr/bin/$tool"; done
+          sudo apt-get install -y --no-install-recommends ffmpeg imagemagick poppler-utils antiword catdoc clamav
+          for tool in ffmpeg convert pdftoppm antiword xls2csv clamscan; do test -x "/usr/bin/$tool"; done
 
       - name: Authenticate GitHub Packages
         env:

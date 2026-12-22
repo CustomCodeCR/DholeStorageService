@@ -1,3 +1,7 @@
+## [3.2.1] - 2026-12-22
+
+- Validate protected image content through bounded native decoding before persisting unchanged originals. CI and staging pending.
+
 ## [3.2.0] - 2026-12-20
 
 - Acredita la identidad de versión física inmutable y SHA-256 de archivos protegidos de Operations para contratos documentales.

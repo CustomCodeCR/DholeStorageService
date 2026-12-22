@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeStorageService",
-  "version": "3.2.0",
-  "ecosystemVersion": "7.22.0",
-  "releaseId": "DH-20261220-CARGO-DETAIL-7220",
+  "version": "3.2.1",
+  "ecosystemVersion": "7.25.0",
+  "releaseId": "DH-20261222-DOCUMENT-MANAGEMENT-7250",
   "releaseStatus": "candidate-ci-staging-pending",
-  "businessReleaseId": "DH-20261220-CARGO-DETAIL-7220"
+  "businessReleaseId": "DH-20261222-DOCUMENT-MANAGEMENT-7250"
 }
