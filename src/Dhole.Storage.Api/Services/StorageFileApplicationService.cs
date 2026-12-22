@@ -82,6 +82,9 @@ public sealed class StorageFileApplicationService(
                 ?? throw new InvalidOperationException("OPERATIONS_DOCUMENT_FORMAT_INVALID");
             if (malwareScanner is null) throw new OperationsDocumentMalwareUnavailableException();
             await malwareScanner.ScanAsync(bytes, cancellationToken);
+            if (contentType.StartsWith("image/", StringComparison.Ordinal) &&
+                !await OperationsDocumentPreview.IsDecodableImageAsync(bytes, contentType, cancellationToken))
+                throw new InvalidOperationException("OPERATIONS_DOCUMENT_FORMAT_INVALID");
         }
         await using var contentStream = new MemoryStream(bytes, writable: false);
         var checksum = await checksumService.CalculateAsync(contentStream, cancellationToken);
